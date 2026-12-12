@@ -17,8 +17,9 @@
   const steps = (n, total = 3) => `<div class="steps"><div class="steps-bar"><i style="width:${(n / total) * 100}%"></i></div><span>Step ${n} of ${total}</span></div>`;
 
   // In-progress signup details live here until the account is created.
-  const draft = JSON.parse(sessionStorage.getItem('zest-signup') || '{}');
-  const saveDraft = () => sessionStorage.setItem('zest-signup', JSON.stringify(draft));
+  let draft = {};
+  try { draft = JSON.parse(sessionStorage.getItem('zest-signup') || '{}'); } catch {}
+  const saveDraft = () => { try { sessionStorage.setItem('zest-signup', JSON.stringify(draft)); } catch {} };
 
   const V = {};
 
@@ -108,7 +109,7 @@
         Object.assign(draft, fd); saveDraft();
         if (step < 4) return go(`#/signup/${step + 1}`);
         S().user = { name: draft.name, email: draft.email, birth: draft.birth, gender: draft.gender };
-        sessionStorage.removeItem('zest-signup');
+        try { sessionStorage.removeItem('zest-signup'); } catch {}
         Store.save(); go('#/onboarding/1');
       };
     },
@@ -533,7 +534,10 @@
     mount: (root) => {
       root.querySelectorAll('[data-setting-select]').forEach(sel => sel.onchange = () => { S().settings[sel.dataset.settingSelect] = +sel.value; Store.save(); Player.emit(); UI.toast('Saved'); });
       root.querySelector('[data-clear-dl]').onclick = () => { S().downloads = []; Store.save(); App.refresh(); UI.toast('Downloads removed'); };
-      root.querySelector('[data-reset]').onclick = () => { if (confirm('Reset all demo data?')) { Player.pause(); Store.reset(); go('#/welcome'); } };
+      root.querySelector('[data-reset]').onclick = () => {
+        const m = UI.modal('<h2>Reset demo data?</h2><p class="muted">This clears your account, follows, progress and settings on this device.</p><div class="modal-actions"><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-yes>Reset</button></div>');
+        m.querySelector('[data-yes]').onclick = () => { m.remove(); Player.pause(); Store.reset(); go('#/welcome'); };
+      };
       root.querySelector('[data-logout]').onclick = () => { Player.pause(); S().user = null; Store.save(); go('#/welcome'); };
     },
   };

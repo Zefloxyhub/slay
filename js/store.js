@@ -23,7 +23,7 @@
   state.settings = Object.assign(defaults().settings, state.settings);
 
   const listeners = new Set();
-  const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); listeners.forEach(fn => fn(state)); };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} listeners.forEach(fn => fn(state)); };
 
   const toggleIn = (list, id) => {
     const i = state[list].indexOf(id);
