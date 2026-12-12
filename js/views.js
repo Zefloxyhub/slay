@@ -47,43 +47,127 @@
       <a class="btn btn-primary btn-block" href="#/login">I have an invite — log in</a>`, '#/welcome'),
   };
 
+  // Two-step sign-in: 1) identify yourself, 2) log in with a password.
+  let loginId = '';
+  try { loginId = sessionStorage.getItem('zest-login-id') || ''; } catch {}
+  const rememberId = (v) => { loginId = v; try { sessionStorage.setItem('zest-login-id', v); } catch {} };
+  const ID_RE = /^([a-z0-9._-]{3,64}|[^\s@]+@[^\s@]+\.[^\s@]+)$/i;
+
+  const socialIcons = {
+    phone: '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18" r="1.1"/></svg>',
+    google: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11h6a6 6 0 1 1-1.8-4.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M13.2 20v-6h2l.3-2.4h-2.3v-1.5c0-.7.2-1.2 1.2-1.2h1.2V6.8c-.6-.1-1.2-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.8h-2V14h2v6z" fill="var(--bg)"/></svg>',
+    apple: '<svg viewBox="0 0 24 24"><path d="M16.4 12.6c0-2 1.6-2.9 1.7-3a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.4.7-3 .7s-1.6-.7-2.6-.7a3.9 3.9 0 0 0-3.3 2c-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.5 2s1.4-.6 2.6-.6 1.5.6 2.6.6 1.7-1 2.4-2a8 8 0 0 0 1-2.2 3.4 3.4 0 0 1-2-3.2zM14.5 6.6A3.4 3.4 0 0 0 15.3 4a3.5 3.5 0 0 0-2.3 1.2 3.3 3.3 0 0 0-.8 2.4 2.9 2.9 0 0 0 2.3-1z"/></svg>',
+  };
+
   V.login = {
     auth: true,
-    render: () => authShell(`
-      <h1>Log in to Zest</h1>
-      <form class="form" novalidate>
-        <div class="form-error" role="alert" hidden></div>
-        <label>Username<input name="username" required placeholder="zest.user01" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64"></label>
-        <label>Password<span class="pw"><input type="password" name="password" required placeholder="Password" autocomplete="current-password" maxlength="128"><button type="button" class="link" data-reveal>Show</button></span></label>
-        <label class="switch-row"><span>Keep me signed in for 30 days</span><input type="checkbox" class="switch" name="remember"></label>
-        <button class="btn btn-primary btn-block" data-submit>Log in</button>
-        <a href="#/reset" class="link center">Forgot your password?</a>
-      </form>
-      <div class="divider"><span>invite-only</span></div>
-      <p class="muted center">Access is limited to ${Auth.count()} invited listeners.</p>`, '#/welcome'),
-    mount: (root) => {
+    render: ({ params }) => {
+      if (params[0] === 'code') {
+        const id = loginId || '';
+        const masked = id.includes('@')
+          ? id.replace(/^(.)(.*)(.)@(.)(.*)(.)\.(\w+)$/, (m, a, b, c, d, e, f, g) => `${a}${'*'.repeat(b.length)}${c}@${d}${'*'.repeat(e.length)}${f}.${g}`)
+          : id.length > 4 ? id.slice(0, 3) + '*'.repeat(id.length - 5) + id.slice(-2) : id;
+        return authShell(`
+        <div class="login">
+          <h2 class="login-title">Enter your login code${masked ? ` for ${esc(masked)}` : ''}</h2>
+          <form class="form" novalidate>
+            <div class="otp">${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit ${i + 1}" data-otp="${i}" ${i === 0 ? 'autocomplete="one-time-code"' : ''}>`).join('')}</div>
+            <p class="otp-note">Login codes aren't switched on yet. Use <b>Log in with a password</b> below.</p>
+            <button type="button" class="btn btn-outline btn-sm center-btn" data-resend>Resend code</button>
+            <button class="btn btn-primary btn-block btn-lg">Next</button>
+          </form>
+          <a class="login-alt" href="#/login/password">Log in with a password</a>
+        </div>`, '#/login');
+      }
+      if (params[0] === 'password') return authShell(`
+        <div class="login">
+          <h2 class="login-title">Log in with a password</h2>
+          <form class="form" novalidate>
+            <div class="form-error" role="alert" hidden></div>
+            <label>Email or username<input name="username" value="${esc(loginId)}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64"></label>
+            <label>Password<span class="pw"><input type="password" name="password" autocomplete="current-password" maxlength="128"><button type="button" class="eye" data-reveal aria-label="Show password">${icons.eyeOff}</button></span></label>
+            <label class="check-inline"><input type="checkbox" name="remember"> Keep me logged in for 30 days</label>
+            <button class="btn btn-primary btn-block btn-lg" data-submit>Log in</button>
+          </form>
+          <a class="login-alt" href="#/login/code">Log in without password</a>
+          <a class="login-alt subtle" href="#/reset">Forgot your password?</a>
+        </div>`, '#/login/code');
+      return authShell(`
+        <div class="login">
+          <h1 class="login-hero">Welcome back</h1>
+          <form class="form" novalidate>
+            <label>Email or username<input name="id" value="${esc(loginId)}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64"></label>
+            <p class="field-err" hidden></p>
+            <button class="btn btn-primary btn-block btn-lg">Continue</button>
+          </form>
+          <div class="or">or</div>
+          <div class="social">
+            ${[['phone', 'Continue with phone number'], ['google', 'Continue with Google'], ['facebook', 'Continue with Facebook'], ['apple', 'Continue with Apple']]
+              .map(([k, l]) => `<button class="btn btn-social btn-block" data-social="${k}"><i>${socialIcons[k]}</i><span>${l}</span></button>`).join('')}
+          </div>
+          <p class="login-foot">Zest is invite-only. Don't have an account? <a class="link" href="#/signup">Find out more</a></p>
+        </div>`, '#/welcome');
+    },
+    mount: (root, { params }) => {
       const form = root.querySelector('form');
+      if (params[0] === 'code') {
+        const boxes = [...root.querySelectorAll('[data-otp]')];
+        const off = () => UI.toast("Login codes aren't switched on yet. Log in with a password.");
+        setTimeout(() => boxes[0].focus(), 0);
+        boxes.forEach((b, i) => {
+          b.oninput = () => { b.value = b.value.replace(/\D/g, '').slice(-1); if (b.value && boxes[i + 1]) boxes[i + 1].focus(); };
+          b.onkeydown = (e) => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus(); };
+          b.onpaste = (e) => { e.preventDefault(); const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); d.split('').forEach((c, j) => { if (boxes[j]) boxes[j].value = c; }); boxes[Math.min(d.length, 5)].focus(); };
+        });
+        root.querySelector('[data-resend]').onclick = off;
+        form.onsubmit = (e) => { e.preventDefault(); off(); };
+        return;
+      }
+      if (params[0] !== 'password') {
+        const inp = form.querySelector('[name=id]'), err = root.querySelector('.field-err');
+        setTimeout(() => inp.focus(), 0);
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const v = inp.value.trim();
+          if (!ID_RE.test(v)) { inp.classList.add('invalid'); err.textContent = v ? 'This email or username is invalid. Make sure it\'s written like example@email.com or zest.user01.' : 'Please enter your email or username.'; err.hidden = false; return; }
+          rememberId(v); go('#/login/code');
+        };
+        inp.oninput = () => { inp.classList.remove('invalid'); err.hidden = true; };
+        root.querySelectorAll('[data-social]').forEach(b => b.onclick = () => {
+          const m = UI.modal(`<h2>${esc(b.textContent.trim())}</h2><p class="muted">This option isn't available yet. Zest accounts are invite-only, so log in with the username and password from your invite.</p><div class="modal-actions"><button class="btn btn-primary" data-close>OK</button></div>`);
+          m.querySelector('[data-close]').focus();
+        });
+        return;
+      }
       const err = form.querySelector('.form-error');
       const btn = form.querySelector('[data-submit]');
       const pw = form.querySelector('[name=password]');
-      form.querySelector('[data-reveal]').onclick = (e) => { pw.type = pw.type === 'password' ? 'text' : 'password'; e.target.textContent = pw.type === 'password' ? 'Show' : 'Hide'; };
+      const user = form.querySelector('[name=username]');
+      setTimeout(() => (user.value ? pw : user).focus(), 0);
+      form.querySelector('[data-reveal]').onclick = (e) => {
+        const show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        e.currentTarget.innerHTML = show ? icons.eye : icons.eyeOff;
+        e.currentTarget.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      };
       const showErr = (m) => { err.textContent = m; err.hidden = false; form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); };
       form.onsubmit = async (e) => {
         e.preventDefault();
-        const fd = new FormData(form);
-        const username = String(fd.get('username')).trim(), password = String(fd.get('password'));
+        const username = user.value.trim(), password = pw.value;
         form.querySelectorAll('input').forEach(i => i.classList.remove('invalid'));
-        if (!username) { form.querySelector('[name=username]').classList.add('invalid'); return showErr('Enter your username.'); }
-        if (!password) { pw.classList.add('invalid'); return showErr('Enter your password.'); }
-        btn.disabled = true; btn.textContent = 'Checking…'; err.hidden = true;
+        if (!username) { user.classList.add('invalid'); return showErr('Please enter your email or username.'); }
+        if (!password) { pw.classList.add('invalid'); return showErr('Please enter your password.'); }
+        btn.disabled = true; btn.textContent = 'Logging in…'; err.hidden = true;
         try {
-          const r = await Auth.login(username, password, !!fd.get('remember'));
+          const r = await Auth.login(username, password, form.querySelector('[name=remember]').checked);
           if (!r.ok) { pw.value = ''; pw.focus(); return showErr(r.error); }
+          rememberId('');
           Store.useAccount(r.user.username, r.user.name);
           App.renderChrome();
           go(S().interests.length ? '#/home' : '#/onboarding/1');
-          UI.toast(`Welcome, ${S().user.name}!`);
-        } catch (ex) { showErr(ex.message || 'Sign-in failed.'); }
+          UI.toast(`Welcome back, ${S().user.name}!`);
+        } catch (ex) { showErr(ex.message || 'Something went wrong. Please try again.'); }
         finally { btn.disabled = false; btn.textContent = 'Log in'; }
       };
     },

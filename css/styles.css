@@ -475,3 +475,30 @@ legend { font-weight: 700; font-size: .9rem; margin-bottom: 8px; }
 }
 
 .form label.switch-row { flex-direction: row; align-items: center; font-weight: 600; }
+
+/* ============ two-step login ============ */
+.login { max-width: 340px; margin: 0 auto; }
+.login-hero { font-size: clamp(2.4rem, 7vw, 3.1rem); font-weight: 900; letter-spacing: -.045em; text-align: center; margin: 4px 0 30px; }
+.login-title { font-size: 1.75rem !important; font-weight: 800; letter-spacing: -.03em; margin: 8px 0 26px !important; }
+.login .form label { font-weight: 700; }
+.login .form input:not([type=checkbox]) { border-radius: 4px; }
+.field-err { color: var(--danger); font-size: .85rem; font-weight: 600; margin: -8px 0 0; }
+.or { text-align: center; margin: 22px 0; font-weight: 600; color: var(--ink-2); }
+.social { display: flex; flex-direction: column; gap: 10px; }
+.btn-social { position: relative; border: 1.5px solid var(--ink-3); padding: 13px 22px 13px 48px; background: transparent; }
+.btn-social:hover { border-color: var(--ink); transform: none; }
+.btn-social i { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); display: flex; }
+.btn-social svg { width: 22px; height: 22px; }
+.eye { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; color: var(--ink-2); }
+.eye svg { width: 22px; height: 22px; }
+.pw input { padding-right: 46px !important; }
+.form .check-inline { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; font-size: .9rem; }
+.check-inline input { width: 18px; height: 18px; accent-color: var(--leaf); }
+.login-alt { display: block; text-align: center; margin-top: 26px; font-weight: 700; }
+.login-alt:hover { text-decoration: underline; }
+.login-foot { text-align: center; color: var(--ink-3); font-size: .85rem; margin-top: 30px; }
+.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.otp input { text-align: center; font-size: 1.4rem !important; font-weight: 700; padding: 12px 0 !important; aspect-ratio: 1 / 1.1; border-radius: 4px !important; }
+.otp-note { margin: 0; text-align: center; font-size: .85rem; color: var(--ink-2); background: var(--panel); border-radius: 8px; padding: 10px 12px; }
+.center-btn { align-self: center; }
+.login-alt.subtle { margin-top: 14px; font-weight: 600; color: var(--ink-3); }

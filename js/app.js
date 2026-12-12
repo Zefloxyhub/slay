@@ -6,7 +6,7 @@
   const $ = (sel, root = document) => root.querySelector(sel);
 
   const ROUTES = [
-    [/^welcome$/, 'welcome'], [/^signup(?:\/\d)?$/, 'signup'], [/^albums$/, 'albums'], [/^album\/([\w-]+)$/, 'album'], [/^login$/, 'login'], [/^reset$/, 'reset'],
+    [/^welcome$/, 'welcome'], [/^signup(?:\/\d)?$/, 'signup'], [/^albums$/, 'albums'], [/^album\/([\w-]+)$/, 'album'], [/^login(?:\/(password|code))?$/, 'login'], [/^reset$/, 'reset'],
     [/^onboarding\/?(\d)?$/, 'onboarding'], [/^home$/, 'home'], [/^search$/, 'search'], [/^genre\/([\w-]+)$/, 'genre'],
     [/^charts$/, 'charts'], [/^new$/, 'new'], [/^library$/, 'library'], [/^collection\/episodes$/, 'saved'],
     [/^collection\/downloads$/, 'downloads'], [/^show\/([\w-]+)$/, 'show'], [/^episode\/([\w-]+)$/, 'episode'],

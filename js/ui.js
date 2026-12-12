@@ -67,6 +67,8 @@
     shuffle: I('<path d="M16 3h5v5l-1.8-1.8-4.4 4.4-1.4-1.4 4.4-4.4zM3 5.4 4.4 4l15.8 15.8L19.4 18H21v3h-5v-.2l1.8-1.8z"/><path d="M3 18.6l5.6-5.6 1.4 1.4L4.4 20z"/>'),
     clock: I('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 7h2v5.4l3.5 2.1-1 1.7L11 13.5z"/>'),
     album: I('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3" fill="var(--panel)"/><circle cx="12" cy="12" r="6" fill="none" stroke="var(--panel)" stroke-width=".7" opacity=".6"/>'),
+    eye: I('<path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/>'),
+    eyeOff: I('<path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
     explicit: '<span class="explicit" title="Explicit">E</span>',
   };
 
