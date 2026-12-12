@@ -10,12 +10,14 @@ All shows, hosts, artwork and episodes are fictional demo data generated in `js/
 | Flow | Route |
 |---|---|
 | Welcome / landing | `#/welcome` |
-| Sign up: email → password (live rules) → profile (name, DOB, gender) → terms | `#/signup/1` … `#/signup/4` |
-| Log in / forgot password | `#/login`, `#/reset` |
+| Invite-only notice (public sign-up is closed) | `#/signup` |
+| Log in / forgot password (contact admin) | `#/login`, `#/reset` |
 | Onboarding: pick 3+ topics → follow shows | `#/onboarding/1`, `#/onboarding/2` |
 | Home: greeting, filter chips, quick tiles, continue listening, new episodes, "because you like", top podcasts, short listens, recently played | `#/home` |
 | Search: recent searches, browse-all categories, live results (top result, episodes, podcasts, tabs) | `#/search?q=` |
 | Category page | `#/genre/:id` |
+| Albums & Singles discovery: featured release, type chips (Albums, EPs, Singles, Compilations), new releases, fresh singles, top 10, by genre | `#/albums`, `#/albums?type=Single` |
+| Album page: play, shuffle, save, download all, share, tracklist, release info, more like this | `#/album/:id` |
 | Charts (top podcasts) / New releases | `#/charts`, `#/new` |
 | Your Library: Podcasts (sortable), Your Episodes, Downloads, Played | `#/library?t=` |
 | Your Episodes / Downloads collections | `#/collection/episodes`, `#/collection/downloads` |
@@ -42,3 +44,12 @@ The demo has no audio files, so `js/player.js` simulates playback with a clock. 
 - `css/styles.css`: theme and layout (desktop sidebar layout, plus a mobile layout with a bottom tab bar and mini player)
 - `js/data.js`: catalogue · `js/store.js`: persisted state · `js/player.js`: playback engine
 - `js/ui.js`: icons, cover art, shared components · `js/views.js`: every page · `js/app.js`: shell, router, events
+
+## Access control (invite-only)
+- Only the accounts in `js/users.js` can sign in. That file holds **salted PBKDF2-SHA256 hashes only**: no passwords.
+- Generate or reset accounts with `python3 tools/gen_users.py 50`. This writes `js/users.js` (commit it) and `private/zest-users.csv` (usernames + passwords). The CSV is git-ignored, so **never commit or share it publicly**.
+- To revoke one person, set `"active": false` for them in `js/users.js` and push. Their session ends at the next page load or within a minute.
+- Login protections: generic error messages, 5 wrong attempts → 5-minute lock (doubling each time), sessions expire after 12 h (30 days with "Keep me signed in"), and a forged or stale session is rejected.
+- Every account keeps its own library, progress and settings.
+- **Limits:** this is a static site, so the check runs in the browser. It stops anyone without a password from using the app, but the code and the demo catalogue themselves are still readable in the public repo. For content that must stay secret, put the site behind a real backend (e.g. Supabase/Firebase auth) or an access proxy such as Cloudflare Access.
+- Sign-in needs HTTPS (GitHub Pages, githack) or `http://localhost`. It won't work when `index.html` is opened directly as a file.

@@ -91,5 +91,54 @@
     };
   });
 
-  window.ZEST_DATA = { CATEGORIES, SHOWS, EPISODES };
+  // ---------- Albums, EPs, singles & compilations (audio series and originals) ----------
+  const TRACK_WORDS = ['Morning', 'Citrus', 'Orbit', 'Paper', 'Harbour', 'Quiet', 'Golden', 'Static', 'Window', 'River', 'Signal', 'Lantern',
+    'Field', 'Northbound', 'Velvet', 'Hours', 'Postcard', 'Echo', 'Sunday', 'Glass', 'Meadow', 'Satellite', 'Tide', 'Copper'];
+  const TRACK_SHAPES = [(a, b) => `${a} ${b}`, (a) => `Notes on ${a}`, (a, b) => `${a} & ${b}`, (a) => `The ${a} Room`, (a) => `${a} (Interlude)`, (a, b) => `After ${a}`, (a) => `Chapter: ${a}`];
+
+  const ALBUM_SEEDS = [
+    // title, artist, type, cat, colors, date, tracks
+    ['Lemon Light', 'Juniper Hall', 'Album', 'society', ['#FFF3A0', '#F5C800'], '2026-12-04', 10],
+    ['Night Shift Stories', 'Corin Hale', 'Album', 'crime', ['#3D405B', '#81B29A'], '2026-11-20', 8],
+    ['Field Notes Vol. 1', 'Dr. Kofi Mensah', 'Album', 'science', ['#CDE7FF', '#3A86FF'], '2026-10-30', 9],
+    ['Slow Breathing', 'June Park', 'EP', 'health', ['#E9F5DB', '#87986A'], '2026-12-08', 5],
+    ['The Founder Tapes', 'Priya Nair', 'Album', 'business', ['#DDE5FF', '#4361EE'], '2026-09-18', 11],
+    ['Pocket Lectures', 'Ms. Ada Fernandes', 'EP', 'education', ['#FFE5D9', '#E07A5F'], '2026-11-02', 6],
+    ['Half-Time Talks', 'Jonah Wells', 'EP', 'sports', ['#FFD6A5', '#E85D04'], '2026-11-27', 4],
+    ['Sunday Paper', 'The Rind Collective', 'Single', 'society', ['#FAEDCD', '#D4A373'], '2026-12-10', 1],
+    ['Orbit', 'Elena Rossi', 'Single', 'science', ['#0B132B', '#5BC0BE'], '2026-12-06', 2],
+    ['Laugh Track', 'Sam & Ines', 'Single', 'comedy', ['#FFCAD4', '#F4ACB7'], '2026-11-29', 1],
+    ['Static Hours', 'Maya Okafor', 'Single', 'tech', ['#D8F3DC', '#2D6A4F'], '2026-11-14', 2],
+    ['Best of Zest 2026', 'Various Creators', 'Compilation', 'society', ['#FFE14D', '#6FA82E'], '2026-12-01', 12],
+    ['Rind of Time: The Archive', 'Arthur Clemens', 'Compilation', 'history', ['#EDE0D4', '#9C6644'], '2026-08-21', 10],
+    ['Stand-Up in the Basement', 'The Zesty Three', 'Album', 'comedy', ['#FFE066', '#FF6B6B'], '2026-10-09', 9],
+  ];
+
+  const ALBUMS = ALBUM_SEEDS.map(([title, artist, type, cat, colors, day, n], ai) => {
+    const id = 'al-' + slug(title);
+    const tracks = [];
+    for (let t = 1; t <= n; t++) {
+      const tid = `${id}-t${t}`;
+      const a = TRACK_WORDS[(ai * 5 + t * 3) % TRACK_WORDS.length], b = TRACK_WORDS[(ai * 7 + t * 11 + 4) % TRACK_WORDS.length];
+      const isSingle = type === 'Single';
+      EPISODES[tid] = {
+        id: tid, showId: id, albumId: id, kind: 'track', number: t,
+        title: isSingle && t === 1 ? title : TRACK_SHAPES[(ai + t) % TRACK_SHAPES.length](a, b),
+        description: `Track ${t} of ${title} by ${artist}.`,
+        duration: type === 'Single' ? (3 + Math.floor(rnd() * 5)) * 60 + Math.floor(rnd() * 60) : (4 + Math.floor(rnd() * 14)) * 60 + Math.floor(rnd() * 60),
+        date: new Date(day + 'T08:00:00Z').toISOString(),
+        explicit: cat === 'comedy' && rnd() > 0.5,
+      };
+      tracks.push(tid);
+    }
+    return {
+      id, title, host: artist, artist, type, cat, colors, kind: 'album',
+      date: new Date(day + 'T08:00:00Z').toISOString(), year: day.slice(0, 4),
+      label: 'Zest Originals', tracks,
+      description: `${title} is ${type === 'EP' ? 'an' : 'a'} ${type.toLowerCase()} from ${artist}: ${n} ${n === 1 ? 'track' : 'tracks'} of ${CATEGORIES.find(c => c.id === cat).name.toLowerCase()} audio, made for listening start to finish.`,
+      plays: Math.floor(5000 + rnd() * 900000),
+    };
+  });
+
+  window.ZEST_DATA = { CATEGORIES, SHOWS, EPISODES, ALBUMS, RELEASE_TYPES: ['Album', 'EP', 'Single', 'Compilation'] };
 })();

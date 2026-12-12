@@ -76,6 +76,16 @@
       const prev = Store.get().history[1];
       if (prev) P.load(prev, true); else P.seek(0);
     },
+    // Play an album/EP/single from the top (or shuffled); the rest of it becomes the queue.
+    playAlbum(album, shuffle = false) {
+      let ids = album.tracks.filter(id => !(EPISODES[id].explicit && !Store.get().settings.explicit));
+      if (!ids.length) return;
+      if (shuffle) ids = ids.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      const s = Store.get();
+      ids.forEach(id => { s.progress[id] = 0; s.played = s.played.filter(p => p !== id); });
+      s.queue = ids.slice(1);
+      P.load(ids[0], true);
+    },
     setSleep(minutes) {
       if (minutes === null) sleepAt = null;
       else if (minutes === 'end') sleepAt = 'end';

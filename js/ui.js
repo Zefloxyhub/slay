@@ -1,10 +1,15 @@
 /* Shared helpers, icons and reusable components. */
 (function () {
-  const { CATEGORIES, SHOWS, EPISODES } = window.ZEST_DATA;
+  const { CATEGORIES, SHOWS, EPISODES, ALBUMS } = window.ZEST_DATA;
   const NOW = new Date('2026-12-12T12:00:00Z');
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const showById = (id) => SHOWS.find(s => s.id === id);
+  const showById = (id) => SHOWS.find(s => s.id === id) || ALBUMS.find(a => a.id === id);
+  const albumById = (id) => ALBUMS.find(a => a.id === id);
+  // Link to a show or album page.
+  const srcHref = (src) => src.kind === 'album' ? `#/album/${src.id}` : `#/show/${src.id}`;
+  // Release types the listener has switched on in Settings.
+  const typeAllowed = (a) => Store.get().settings.releaseTypes[a.type] !== false;
   const catById = (id) => CATEGORIES.find(c => c.id === id);
 
   const clock = (sec) => {
@@ -59,6 +64,9 @@
     gear: I('<path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.7h4l.4-2.7a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/>'),
     star: I('<path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/>'),
     expand: I('<path d="M4 4h6v2H7.4l4 4L10 11.4l-4-4V10H4zm16 16h-6v-2h2.6l-4-4 1.4-1.4 4 4V14h2z"/>'),
+    shuffle: I('<path d="M16 3h5v5l-1.8-1.8-4.4 4.4-1.4-1.4 4.4-4.4zM3 5.4 4.4 4l15.8 15.8L19.4 18H21v3h-5v-.2l1.8-1.8z"/><path d="M3 18.6l5.6-5.6 1.4 1.4L4.4 20z"/>'),
+    clock: I('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 7h2v5.4l3.5 2.1-1 1.7L11 13.5z"/>'),
+    album: I('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3" fill="var(--panel)"/><circle cx="12" cy="12" r="6" fill="none" stroke="var(--panel)" stroke-width=".7" opacity=".6"/>'),
     explicit: '<span class="explicit" title="Explicit">E</span>',
   };
 
@@ -110,7 +118,7 @@
       ${showCover ? `<a href="#/episode/${id}" class="ep-row-cover">${cover(show, 'sm')}</a>` : ''}
       <div class="ep-row-body">
         <a href="#/episode/${id}" class="ep-row-title">${esc(ep.title)}</a>
-        ${showName ? `<a href="#/show/${show.id}" class="ep-row-show">${esc(show.title)}</a>` : ''}
+        ${showName ? `<a href="${srcHref(show)}" class="ep-row-show">${esc(show.title)}</a>` : ''}
         <p class="ep-row-desc">${esc(ep.description)}</p>
         <div class="ep-row-foot">
           <div class="ep-meta">${metaLine(ep)}</div>
@@ -126,11 +134,18 @@
   };
 
   const showCard = (show, sub) => `
-    <a class="card" href="#/show/${show.id}">
+    <a class="card" href="${srcHref(show)}">
       ${cover(show)}
       <div class="card-title">${esc(show.title)}</div>
       <div class="card-sub">${esc(sub ?? show.host)}</div>
     </a>`;
+
+  const albumCard = (al, sub) => `
+    <div class="card">
+      <a href="#/album/${al.id}" class="card-cover-wrap">${cover(al, 'album')}${playBtn(al.tracks[0], 'card-play')}</a>
+      <a href="#/album/${al.id}" class="card-title">${esc(al.title)}</a>
+      <div class="card-sub">${esc(sub ?? `${al.year} · ${al.type === 'Album' ? al.artist : al.type + ' · ' + al.artist}`)}</div>
+    </div>`;
 
   const episodeCard = (id) => {
     const ep = EPISODES[id], show = showById(ep.showId), pr = progressOf(ep);
@@ -188,5 +203,5 @@
     return wrap;
   };
 
-  window.UI = { esc, showById, catById, clock, dur, date, icons, logo, cover, playBtn, progressOf, metaLine, episodeRow, showCard, episodeCard, section, empty, toast, menu, closeMenu, modal, NOW };
+  window.UI = { albumById, srcHref, typeAllowed, albumCard, esc, showById, catById, clock, dur, date, icons, logo, cover, playBtn, progressOf, metaLine, episodeRow, showCard, episodeCard, section, empty, toast, menu, closeMenu, modal, NOW };
 })();

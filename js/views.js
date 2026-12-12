@@ -1,6 +1,6 @@
 /* Every page of the app. Each view returns HTML; optional `mount` wires up page-specific behaviour. */
 (function () {
-  const { CATEGORIES, SHOWS, EPISODES } = window.ZEST_DATA;
+  const { CATEGORIES, SHOWS, EPISODES, ALBUMS, RELEASE_TYPES } = window.ZEST_DATA;
   const { esc, showById, catById, icons, logo, cover, playBtn, episodeRow, showCard, episodeCard, section, empty, dur, date } = UI;
   const S = () => Store.get();
   const latestOf = (show) => show.episodes[0];
@@ -17,9 +17,6 @@
   const steps = (n, total = 3) => `<div class="steps"><div class="steps-bar"><i style="width:${(n / total) * 100}%"></i></div><span>Step ${n} of ${total}</span></div>`;
 
   // In-progress signup details live here until the account is created.
-  let draft = {};
-  try { draft = JSON.parse(sessionStorage.getItem('zest-signup') || '{}'); } catch {}
-  const saveDraft = () => { try { sessionStorage.setItem('zest-signup', JSON.stringify(draft)); } catch {} };
 
   const V = {};
 
@@ -33,119 +30,71 @@
         <div class="welcome-copy">
           ${logo(54)}
           <h1>Fresh conversations.<br>Every single day.</h1>
-          <p>Thousands of podcast episodes, picked for what you love. Free on Zest.</p>
-          <a class="btn btn-primary btn-lg" href="#/signup/1">Sign up free</a>
-          <button class="btn btn-outline btn-lg" data-demo>Continue with demo account</button>
-          <a class="btn btn-ghost btn-lg" href="#/login">Log in</a>
+          <p>Podcasts, albums and singles, picked for what you love. Zest is invite-only right now.</p>
+          <a class="btn btn-primary btn-lg" href="#/login">Log in</a>
+          <a class="btn btn-ghost btn-lg" href="#/signup">I don't have an account</a>
         </div>
       </div>`,
-    mount: (root) => root.querySelector('[data-demo]').onclick = () => {
-      Object.assign(S(), { user: { name: 'Demo Listener', email: 'demo@zest.fm' }, interests: ['tech', 'science', 'comedy'] });
-      S().follows = ['citrus-circuit', 'zest-of-science', 'pith-punchlines', 'the-lemon-files'];
-      Store.save(); go('#/home');
-    },
   };
 
+  // Public sign-up is closed: only accounts issued by the administrator can sign in.
   V.signup = {
     auth: true,
-    render: ({ params }) => {
-      const step = +params[0] || 1;
-      if (step === 1) return authShell(`
-        <h1>Sign up to start listening</h1>
-        <form class="form" data-step="1">
-          <label>Email address<input type="email" name="email" required placeholder="name@domain.com" value="${esc(draft.email || '')}" autocomplete="email"></label>
-          <p class="err" hidden>Enter a valid email address.</p>
-          <button class="btn btn-primary btn-block">Next</button>
-        </form>
-        <div class="divider"><span>or</span></div>
-        <button class="btn btn-outline btn-block" data-demo>Continue with demo account</button>
-        <p class="muted center">Already have an account? <a href="#/login" class="link">Log in here</a>.</p>`, '#/welcome');
-      if (step === 2) return authShell(`${steps(1)}
-        <h2>Create a password</h2>
-        <form class="form" data-step="2">
-          <label>Password<span class="pw"><input type="password" name="password" required minlength="8" value="${esc(draft.password || '')}" autocomplete="new-password"><button type="button" class="link" data-reveal>Show</button></span></label>
-          <ul class="rules"><li data-r="len">At least 8 characters</li><li data-r="letter">1 letter</li><li data-r="num">1 number or special character</li></ul>
-          <button class="btn btn-primary btn-block">Next</button>
-        </form>`, '#/signup/1');
-      if (step === 3) return authShell(`${steps(2)}
-        <h2>Tell us about yourself</h2>
-        <form class="form" data-step="3">
-          <label>Name<small>This appears on your profile.</small><input name="name" required value="${esc(draft.name || '')}"></label>
-          <label>Date of birth<input type="date" name="birth" required max="2013-12-12" value="${esc(draft.birth || '')}"></label>
-          <fieldset><legend>Gender</legend>
-            ${['Woman', 'Man', 'Non-binary', 'Something else', 'Prefer not to say'].map(g => `<label class="radio"><input type="radio" name="gender" value="${g}" ${draft.gender === g ? 'checked' : ''} required> ${g}</label>`).join('')}
-          </fieldset>
-          <button class="btn btn-primary btn-block">Next</button>
-        </form>`, '#/signup/2');
-      return authShell(`${steps(3)}
-        <h2>Terms &amp; conditions</h2>
-        <form class="form" data-step="4">
-          <label class="check"><input type="checkbox" name="marketing"> I would prefer not to receive marketing messages from Zest.</label>
-          <label class="check"><input type="checkbox" name="share"> Share my registration data with Zest's content providers for marketing purposes.</label>
-          <label class="check"><input type="checkbox" name="terms" required> I agree to the Zest Terms of Use and Privacy Policy. <em>(Demo app — placeholder terms.)</em></label>
-          <button class="btn btn-primary btn-block">Sign up</button>
-        </form>`, '#/signup/3');
-    },
-    mount: (root, { params }) => {
-      const demo = root.querySelector('[data-demo]');
-      if (demo) demo.onclick = () => { Object.assign(S(), { user: { name: 'Demo Listener', email: 'demo@zest.fm' } }); Store.save(); go('#/onboarding/1'); };
-      const form = root.querySelector('form'); if (!form) return;
-      const step = +params[0] || 1;
-      const pw = form.querySelector('[name=password]');
-      if (pw) {
-        const check = () => {
-          const v = pw.value;
-          form.querySelector('[data-r=len]').classList.toggle('ok', v.length >= 8);
-          form.querySelector('[data-r=letter]').classList.toggle('ok', /[a-z]/i.test(v));
-          form.querySelector('[data-r=num]').classList.toggle('ok', /[\d\W]/.test(v));
-        };
-        pw.oninput = check; check();
-        form.querySelector('[data-reveal]').onclick = (e) => { pw.type = pw.type === 'password' ? 'text' : 'password'; e.target.textContent = pw.type === 'password' ? 'Show' : 'Hide'; };
-      }
-      form.onsubmit = (e) => {
-        e.preventDefault();
-        const fd = Object.fromEntries(new FormData(form));
-        if (step === 2 && !(/[a-z]/i.test(fd.password) && /[\d\W]/.test(fd.password))) return UI.toast('Password needs a letter and a number or symbol');
-        Object.assign(draft, fd); saveDraft();
-        if (step < 4) return go(`#/signup/${step + 1}`);
-        S().user = { name: draft.name, email: draft.email, birth: draft.birth, gender: draft.gender };
-        try { sessionStorage.removeItem('zest-signup'); } catch {}
-        Store.save(); go('#/onboarding/1');
-      };
-    },
+    render: () => authShell(`
+      <h1>Zest is invite-only</h1>
+      <div class="notice">${icons.bell}<p>New accounts are created by the Zest team. If you were invited, use the username and password you were given.</p></div>
+      <p class="muted">No invite yet? Ask the person who shared Zest with you to add you to the access list.</p>
+      <a class="btn btn-primary btn-block" href="#/login">I have an invite — log in</a>`, '#/welcome'),
   };
 
   V.login = {
     auth: true,
     render: () => authShell(`
       <h1>Log in to Zest</h1>
-      <form class="form">
-        <label>Email or username<input name="email" required placeholder="Email or username" autocomplete="username"></label>
-        <label>Password<input type="password" name="password" required placeholder="Password" autocomplete="current-password"></label>
-        <label class="switch-row"><span>Remember me</span><input type="checkbox" class="switch" checked></label>
-        <button class="btn btn-primary btn-block">Log in</button>
+      <form class="form" novalidate>
+        <div class="form-error" role="alert" hidden></div>
+        <label>Username<input name="username" required placeholder="zest.user01" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64"></label>
+        <label>Password<span class="pw"><input type="password" name="password" required placeholder="Password" autocomplete="current-password" maxlength="128"><button type="button" class="link" data-reveal>Show</button></span></label>
+        <label class="switch-row"><span>Keep me signed in for 30 days</span><input type="checkbox" class="switch" name="remember"></label>
+        <button class="btn btn-primary btn-block" data-submit>Log in</button>
         <a href="#/reset" class="link center">Forgot your password?</a>
       </form>
-      <div class="divider"><span>or</span></div>
-      <p class="muted center">Don't have an account? <a href="#/signup/1" class="link">Sign up for Zest</a></p>`, '#/welcome'),
-    mount: (root) => root.querySelector('form').onsubmit = (e) => {
-      e.preventDefault();
-      const email = new FormData(e.target).get('email');
-      if (!S().user || S().user.email !== email) S().user = { name: email.split('@')[0], email };
-      Store.save(); go(S().interests.length ? '#/home' : '#/onboarding/1');
+      <div class="divider"><span>invite-only</span></div>
+      <p class="muted center">Access is limited to ${Auth.count()} invited listeners.</p>`, '#/welcome'),
+    mount: (root) => {
+      const form = root.querySelector('form');
+      const err = form.querySelector('.form-error');
+      const btn = form.querySelector('[data-submit]');
+      const pw = form.querySelector('[name=password]');
+      form.querySelector('[data-reveal]').onclick = (e) => { pw.type = pw.type === 'password' ? 'text' : 'password'; e.target.textContent = pw.type === 'password' ? 'Show' : 'Hide'; };
+      const showErr = (m) => { err.textContent = m; err.hidden = false; form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); };
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const username = String(fd.get('username')).trim(), password = String(fd.get('password'));
+        form.querySelectorAll('input').forEach(i => i.classList.remove('invalid'));
+        if (!username) { form.querySelector('[name=username]').classList.add('invalid'); return showErr('Enter your username.'); }
+        if (!password) { pw.classList.add('invalid'); return showErr('Enter your password.'); }
+        btn.disabled = true; btn.textContent = 'Checking…'; err.hidden = true;
+        try {
+          const r = await Auth.login(username, password, !!fd.get('remember'));
+          if (!r.ok) { pw.value = ''; pw.focus(); return showErr(r.error); }
+          Store.useAccount(r.user.username, r.user.name);
+          App.renderChrome();
+          go(S().interests.length ? '#/home' : '#/onboarding/1');
+          UI.toast(`Welcome, ${S().user.name}!`);
+        } catch (ex) { showErr(ex.message || 'Sign-in failed.'); }
+        finally { btn.disabled = false; btn.textContent = 'Log in'; }
+      };
     },
   };
 
   V.reset = {
     auth: true,
     render: () => authShell(`
-      <h1>Reset your password</h1>
-      <p class="muted">Enter your email address or username, and we'll send you a link to get back into your account.</p>
-      <form class="form"><label>Email address or username<input name="email" required></label><button class="btn btn-primary btn-block">Send link</button></form>`, '#/login'),
-    mount: (root) => root.querySelector('form').onsubmit = (e) => {
-      e.preventDefault();
-      root.querySelector('.auth-body').innerHTML = `<h1>Check your inbox</h1><p class="muted">If an account exists, a reset link is on its way. (Demo: no email is actually sent.)</p><a class="btn btn-primary btn-block" href="#/login">Back to log in</a>`;
-    },
+      <h1>Forgot your password?</h1>
+      <p class="muted">Passwords are issued by the Zest team. Contact the person who invited you and they can give you a new one.</p>
+      <a class="btn btn-primary btn-block" href="#/login">Back to log in</a>`, '#/login'),
   };
 
   V.onboarding = {
@@ -210,8 +159,10 @@
           ${filter !== 'shows' ? section('Continue listening', continueIds.length ? `<div class="grid-row">${continueIds.map(episodeCard).join('')}</div>` : '') : ''}
           ${filter !== 'shows' ? section('New episodes for you', newEps.length ? `<div class="ep-list">${newEps.map(id => episodeRow(id)).join('')}</div>` : '', '#/notifications') : ''}
           ${filter !== 'episodes' ? interestRows : ''}
+          ${filter !== 'episodes' && s.settings.albumsOnHome && visibleAlbums().some(a => a.type !== 'Single') ? section('New albums for you', `<div class="grid-row">${visibleAlbums().filter(a => a.type !== 'Single').sort(byDate).slice(0, 10).map(a => UI.albumCard(a)).join('')}</div>`, '#/albums') : ''}
+          ${filter !== 'episodes' && s.settings.singlesOnHome && visibleAlbums().some(a => a.type === 'Single') ? section('Singles out now', `<div class="grid-row">${visibleAlbums().filter(a => a.type === 'Single').sort(byDate).map(a => UI.albumCard(a, `Single · ${a.artist}`)).join('')}</div>`, '#/albums?type=Single') : ''}
           ${filter !== 'episodes' ? section('Top podcasts', `<div class="grid-row">${topShows().slice(0, 10).map((x, i) => showCard(x, `#${i + 1} · ${catById(x.cat).name}`)).join('')}</div>`, '#/charts') : ''}
-          ${filter !== 'shows' ? section('Short listens', `<div class="grid-row">${Object.values(EPISODES).filter(e => e.duration < 1800).slice(0, 10).map(e => episodeCard(e.id)).join('')}</div>`) : ''}
+          ${filter !== 'shows' ? section('Short listens', `<div class="grid-row">${Object.values(EPISODES).filter(e => !e.albumId && e.duration < 1800).slice(0, 10).map(e => episodeCard(e.id)).join('')}</div>`) : ''}
           ${filter !== 'episodes' && recent.length ? section('Recently played', `<div class="grid-row">${recent.slice(0, 10).map(x => showCard(x)).join('')}</div>`) : ''}
         </div>`;
     },
@@ -225,23 +176,26 @@
         <div class="page">
           ${s.recentSearches.length ? section('Recent searches', `<div class="chips wrap">${s.recentSearches.map(r => `<a class="chip" href="#/search?q=${encodeURIComponent(r)}">${esc(r)}</a>`).join('')}<button class="chip ghost" data-clear-recent>Clear</button></div>`) : ''}
           ${section('Browse all', `<div class="genre-grid">${CATEGORIES.map(c => `<a class="genre" href="#/genre/${c.id}" style="--c:${c.color}"><span>${esc(c.name)}</span>${cover(SHOWS.find(x => x.cat === c.id), 'tilt')}</a>`).join('')}
+            <a class="genre" href="#/albums" style="--c:#FFB4A2"><span>Albums &amp; Singles</span>${cover(ALBUMS[0], 'tilt')}</a>
             <a class="genre" href="#/charts" style="--c:#FFD60A"><span>Podcast Charts</span>${cover(topShows()[0], 'tilt')}</a>
             <a class="genre" href="#/new" style="--c:#90BE6D"><span>New Releases</span>${cover(topShows()[3], 'tilt')}</a></div>`)}
         </div>`;
       const ql = q.toLowerCase();
       const shows = SHOWS.filter(x => (x.title + ' ' + x.host + ' ' + catById(x.cat).name).toLowerCase().includes(ql));
-      const eps = Object.values(EPISODES).filter(e => (e.title + ' ' + e.description).toLowerCase().includes(ql)).slice(0, 20);
+      const eps = Object.values(EPISODES).filter(e => !e.albumId && (e.title + ' ' + e.description).toLowerCase().includes(ql)).slice(0, 20);
+      const albums = ALBUMS.filter(UI.typeAllowed).filter(a => (a.title + ' ' + a.artist + ' ' + a.type + ' ' + a.tracks.map(t => EPISODES[t].title).join(' ')).toLowerCase().includes(ql));
       const tab = query.get('t') || 'all';
-      if (!shows.length && !eps.length) return `<div class="page">${empty(`No results found for "${esc(q)}"`, 'Check the spelling, or try fewer or different keywords.')}</div>`;
+      if (!shows.length && !eps.length && !albums.length) return `<div class="page">${empty(`No results found for "${esc(q)}"`, 'Check the spelling, or try fewer or different keywords.')}</div>`;
       const top = shows[0];
-      const tabs = `<div class="chips">${[['all', 'All'], ['shows', 'Podcasts'], ['episodes', 'Episodes']].map(([k, l]) => `<a class="chip ${tab === k ? 'on' : ''}" href="#/search?q=${encodeURIComponent(q)}&t=${k}">${l}</a>`).join('')}</div>`;
+      const tabs = `<div class="chips">${[['all', 'All'], ['shows', 'Podcasts'], ['episodes', 'Episodes'], ['albums', 'Albums & Singles']].map(([k, l]) => `<a class="chip ${tab === k ? 'on' : ''}" href="#/search?q=${encodeURIComponent(q)}&t=${k}">${l}</a>`).join('')}</div>`;
       return `<div class="page">${tabs}
-        ${tab === 'all' && top ? `<div class="top-result-wrap">
+        ${tab === 'all' && top && eps.length ? `<div class="top-result-wrap">
           <section class="shelf"><h2>Top result</h2><a class="top-result" href="#/show/${top.id}">${cover(top, 'md')}<h3>${esc(top.title)}</h3><p><span class="pill">Podcast</span> ${esc(top.host)}</p>${playBtn(latestOf(top), 'top-play')}</a></section>
           <section class="shelf"><h2>Episodes</h2><div class="mini-list">${eps.slice(0, 4).map(e => `<a class="mini" href="#/episode/${e.id}">${cover(showById(e.showId), 'xs')}<span><b>${esc(e.title)}</b><small>${esc(showById(e.showId).title)}</small></span><em>${dur(e.duration)}</em></a>`).join('')}</div></section>
         </div>` : ''}
-        ${tab !== 'episodes' && shows.length ? section('Podcasts', `<div class="grid-row ${tab === 'shows' ? 'wrap' : ''}">${shows.map(x => showCard(x)).join('')}</div>`) : ''}
-        ${tab !== 'shows' && eps.length ? section('Episodes', `<div class="ep-list">${eps.slice(0, tab === 'episodes' ? 20 : 6).map(e => episodeRow(e.id)).join('')}</div>`) : ''}
+        ${(tab === 'all' || tab === 'albums') && albums.length ? section('Albums & Singles', `<div class="grid-row ${tab === 'albums' ? 'wrap' : ''}">${albums.map(a => UI.albumCard(a)).join('')}</div>`) : ''}
+        ${(tab === 'all' || tab === 'shows') && shows.length ? section('Podcasts', `<div class="grid-row ${tab === 'shows' ? 'wrap' : ''}">${shows.map(x => showCard(x)).join('')}</div>`) : ''}
+        ${(tab === 'all' || tab === 'episodes') && eps.length ? section('Episodes', `<div class="ep-list">${eps.slice(0, tab === 'episodes' ? 20 : 6).map(e => episodeRow(e.id)).join('')}</div>`) : ''}
       </div>`;
     },
     mount: (root) => {
@@ -276,7 +230,7 @@
 
   V.new = {
     render: () => {
-      const eps = Object.values(EPISODES).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 25);
+      const eps = Object.values(EPISODES).filter(e => !e.albumId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 25);
       return `<div class="page flush"><header class="banner" style="--c:#90BE6D"><span class="eyebrow">Updated daily</span><h1 class="huge">New Releases</h1></header>
         <div class="page-inner"><div class="ep-list">${eps.map(e => episodeRow(e.id)).join('')}</div></div></div>`;
     },
@@ -285,11 +239,20 @@
   V.library = {
     render: ({ query }) => {
       const s = S();
-      const tab = query.get('t') || 'shows';
+      const tab = query.get('t') || s.settings.libraryDefault || 'shows';
       const sort = query.get('sort') || 'recent';
-      const tabs = [['shows', 'Podcasts'], ['episodes', 'Your Episodes'], ['downloads', 'Downloads'], ['played', 'Played']];
+      const tabs = [['shows', 'Podcasts'], ['albums', 'Albums & Singles'], ['episodes', 'Your Episodes'], ['downloads', 'Downloads'], ['played', 'Played']];
       let body = '';
-      if (tab === 'shows') {
+      if (tab === 'albums') {
+        const kind = query.get('kind') || 'all';
+        let al = s.savedAlbums.map(UI.albumById).filter(Boolean).filter(a => kind === 'all' || a.type === kind);
+        if (sort === 'az') al = [...al].sort((a, b) => a.title.localeCompare(b.title));
+        if (sort === 'artist') al = [...al].sort((a, b) => a.artist.localeCompare(b.artist));
+        body = s.savedAlbums.length ? `<div class="sortbar"><div class="chips small">${[['all', 'All'], ...RELEASE_TYPES.map(t => [t, typeLabel(t)])].map(([k, l]) => `<a class="chip ${kind === k ? 'on' : ''}" href="#/library?t=albums&kind=${k}&sort=${sort}">${l}</a>`).join('')}</div>
+            <select data-sort>${[['recent', 'Recently added'], ['az', 'Alphabetical'], ['artist', 'Creator']].map(([k, l]) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          ${al.length ? `<div class="grid-row wrap">${al.map(a => UI.albumCard(a)).join('')}</div>` : '<p class="muted">Nothing saved of this type.</p>'}`
+          : empty('Save your first album', 'Tap the bookmark on any album, EP or single to keep it here.', '<a class="btn btn-primary" href="#/albums">Discover albums</a>');
+      } else if (tab === 'shows') {
         let shows = s.follows.map(showById).filter(Boolean);
         if (sort === 'az') shows = [...shows].sort((a, b) => a.title.localeCompare(b.title));
         if (sort === 'updated') shows = [...shows].sort((a, b) => EPISODES[latestOf(b)].date.localeCompare(EPISODES[latestOf(a)].date));
@@ -310,7 +273,7 @@
     },
     mount: (root, { query }) => {
       const sel = root.querySelector('[data-sort]');
-      if (sel) sel.onchange = () => go(`#/library?t=${query.get('t') || 'shows'}&sort=${sel.value}`);
+      if (sel) sel.onchange = () => go(`#/library?t=${query.get('t') || S().settings.libraryDefault || 'shows'}&kind=${query.get('kind') || 'all'}&sort=${sel.value}`);
     },
   };
 
@@ -395,8 +358,8 @@
       return `<div class="page flush">
         <header class="hero" style="--a:${show.colors[0]};--b:${show.colors[1]}">
           ${cover(show, 'hero-cover')}
-          <div class="hero-txt"><span class="eyebrow">Podcast Episode</span><h1 class="big">${esc(ep.title)}</h1>
-            <a class="hero-host link-plain" href="#/show/${show.id}">${esc(show.title)}</a></div>
+          <div class="hero-txt"><span class="eyebrow">${ep.kind === 'track' ? show.type + ' track' : 'Podcast Episode'}</span><h1 class="big">${esc(ep.title)}</h1>
+            <a class="hero-host link-plain" href="${UI.srcHref(show)}">${esc(show.title)}</a></div>
         </header>
         <div class="page-inner">
           <div class="ep-detail-meta">${UI.metaLine(ep)}</div>
@@ -408,11 +371,92 @@
             <button class="icon-btn lg" data-more="${ep.id}" title="More">${icons.more}</button>
           </div>
           <section class="shelf"><h2>Episode Description</h2>
-            <div class="ep-desc"><p>${esc(ep.description)}</p><p>Episode ${ep.number} of <a class="link" href="#/show/${show.id}">${esc(show.title)}</a>, hosted by ${esc(show.host)}. ${pr.started ? `You have ${dur(pr.left)} left.` : ''}</p>
+            <div class="ep-desc"><p>${esc(ep.description)}</p><p>Episode ${ep.number} of <a class="link" href="${UI.srcHref(show)}">${esc(show.title)}</a>, ${ep.kind === 'track' ? 'by' : 'hosted by'} ${esc(show.host)}. ${pr.started ? `You have ${dur(pr.left)} left.` : ''}</p>
             <h4>Chapters</h4><ol class="chapters">${['Intro', 'The main story', 'Listener questions', 'Wrap-up'].map((t, i) => `<li><button class="link" data-seek="${ep.id}:${Math.floor(ep.duration * [0, .08, .65, .92][i])}">${UI.clock(ep.duration * [0, .08, .65, .92][i])}</button> ${t}</li>`).join('')}</ol></div>
           </section>
-          <a class="btn btn-outline" href="#/show/${show.id}">See all episodes</a>
+          <a class="btn btn-outline" href="${UI.srcHref(show)}">${ep.kind === 'track' ? 'See full tracklist' : 'See all episodes'}</a>
           ${section(`More from ${esc(show.title)}`, `<div class="ep-list">${others.map(id => episodeRow(id, { showName: false })).join('')}</div>`)}
+        </div></div>`;
+    },
+  };
+
+  // ======================= ALBUMS & SINGLES =======================
+  const visibleAlbums = () => ALBUMS.filter(UI.typeAllowed);
+  const byDate = (a, b) => b.date.localeCompare(a.date);
+  const albumLen = (al) => al.tracks.reduce((t, id) => t + EPISODES[id].duration, 0);
+  const typeLabel = (t) => ({ Album: 'Albums', EP: 'EPs', Single: 'Singles', Compilation: 'Compilations' }[t]);
+
+  V.albums = {
+    render: ({ query }) => {
+      const type = query.get('type') || 'all';
+      const all = visibleAlbums();
+      if (!all.length) return `<div class="page">${empty('All release types are hidden', 'Turn on albums, EPs, singles or compilations in Settings.', '<a class="btn btn-primary" href="#/settings">Open settings</a>')}</div>`;
+      const list = type === 'all' ? all : all.filter(a => a.type === type);
+      const featured = [...all].sort(byDate)[0];
+      const chips = `<div class="chips">${[['all', 'All'], ...RELEASE_TYPES.filter(t => S().settings.releaseTypes[t]).map(t => [t, typeLabel(t)])].map(([k, l]) => `<a class="chip ${type === k ? 'on' : ''}" href="#/albums?type=${k}">${l}</a>`).join('')}</div>`;
+      if (type !== 'all') return `<div class="page"><h1>${typeLabel(type)}</h1>${chips}
+        ${list.length ? `<div class="grid-row wrap">${[...list].sort(byDate).map(a => UI.albumCard(a)).join('')}</div>` : `<p class="muted">No ${typeLabel(type).toLowerCase()} yet.</p>`}</div>`;
+      const singles = all.filter(a => a.type === 'Single').sort(byDate);
+      const popular = [...all].sort((a, b) => b.plays - a.plays);
+      const genres = CATEGORIES.filter(c => all.some(a => a.cat === c.id));
+      return `<div class="page flush">
+        <header class="hero album-hero" style="--a:${featured.colors[0]};--b:${featured.colors[1]}">
+          ${cover(featured, 'hero-cover album')}
+          <div class="hero-txt"><span class="eyebrow">New ${featured.type.toLowerCase()} · Featured</span><h1 class="huge">${esc(featured.title)}</h1>
+            <p class="hero-host">${esc(featured.artist)} · ${featured.tracks.length} ${featured.tracks.length === 1 ? 'track' : 'tracks'}</p>
+            <div class="hero-actions"><button class="btn btn-primary" data-play-album="${featured.id}">Play</button><a class="btn btn-outline light" href="#/album/${featured.id}">View ${featured.type.toLowerCase()}</a></div></div>
+        </header>
+        <div class="page-inner">
+          <h1 class="page-title">Albums &amp; Singles</h1>${chips}
+          ${section('New releases', `<div class="grid-row">${[...all].sort(byDate).slice(0, 10).map(a => UI.albumCard(a)).join('')}</div>`, '#/albums?type=Album')}
+          ${singles.length ? section('Fresh singles', `<div class="grid-row">${singles.map(a => UI.albumCard(a, `Single · ${a.artist}`)).join('')}</div>`, '#/albums?type=Single') : ''}
+          ${section('Top 10 this week', `<ol class="chart">${popular.slice(0, 10).map((a, i) => `
+            <li><span class="rank">${i + 1}</span><a href="#/album/${a.id}">${cover(a, 'sm album')}</a><a href="#/album/${a.id}" class="chart-txt"><b>${esc(a.title)}</b><small>${a.type} · ${esc(a.artist)} · ${(a.plays / 1000).toFixed(0)}K plays</small></a>
+            <button class="icon-btn ${S().savedAlbums.includes(a.id) ? 'on' : ''}" data-save-album="${a.id}" title="Save to library">${S().savedAlbums.includes(a.id) ? icons.bookmarked : icons.bookmark}</button>
+            ${playBtn(a.tracks[0])}</li>`).join('')}</ol>`)}
+          ${genres.map(c => section(`${esc(c.name)}`, `<div class="grid-row">${all.filter(a => a.cat === c.id).map(a => UI.albumCard(a)).join('')}</div>`)).join('')}
+        </div></div>`;
+    },
+  };
+
+  V.album = {
+    render: ({ params }) => {
+      const al = UI.albumById(params[0]);
+      if (!al) return V.notFound.render();
+      const s = S();
+      const saved = s.savedAlbums.includes(al.id);
+      const more = ALBUMS.filter(a => a.id !== al.id && (a.artist === al.artist || a.cat === al.cat)).concat(ALBUMS.filter(a => a.id !== al.id)).filter((v, i, arr) => arr.indexOf(v) === i).filter(UI.typeAllowed).slice(0, 6);
+      const total = albumLen(al);
+      const released = new Date(al.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      return `<div class="page flush">
+        <header class="hero" style="--a:${al.colors[0]};--b:${al.colors[1]}">
+          ${cover(al, 'hero-cover album')}
+          <div class="hero-txt"><span class="eyebrow">${al.type}</span><h1 class="huge">${esc(al.title)}</h1>
+            <p class="hero-host"><a class="link-plain" href="#/search?q=${encodeURIComponent(al.artist)}">${esc(al.artist)}</a> · ${al.year} · ${al.tracks.length} ${al.tracks.length === 1 ? 'track' : 'tracks'}, ${dur(total)}</p></div>
+        </header>
+        <div class="page-inner">
+          <div class="actionbar">
+            <button class="play-btn big ${al.tracks.includes(s.current) && Player.playing ? 'is-playing' : ''}" data-play-album="${al.id}" aria-label="Play">${icons.play}${icons.pause}</button>
+            <button class="icon-btn lg" data-play-album="${al.id}" data-shuffle title="Shuffle play">${icons.shuffle}</button>
+            <button class="icon-btn lg ${saved ? 'on' : ''}" data-save-album="${al.id}" title="${saved ? 'Remove from Your Library' : 'Save to Your Library'}">${saved ? icons.bookmarked : icons.bookmark}</button>
+            <button class="icon-btn lg" data-download-album="${al.id}" title="Download all">${al.tracks.every(t => s.downloads.includes(t)) ? icons.downloaded : icons.download}</button>
+            <button class="icon-btn lg" data-share="#/album/${al.id}" title="Share">${icons.share}</button>
+          </div>
+          <table class="tracklist">
+            <thead><tr><th>#</th><th>Title</th><th class="hide-sm">Plays</th><th>${icons.clock}</th><th></th></tr></thead>
+            <tbody>${al.tracks.map((id, i) => {
+              const t = EPISODES[id];
+              if (t.explicit && !s.settings.explicit) return '';
+              return `<tr class="${s.current === id ? 'is-current' : ''}" data-row-play="${id}">
+                <td class="tn"><span>${i + 1}</span>${playBtn(id, 'row-play')}</td>
+                <td><b>${esc(t.title)}</b><small>${t.explicit ? icons.explicit + ' ' : ''}${esc(al.artist)}</small></td>
+                <td class="hide-sm muted">${Math.floor(al.plays / (i + 2)).toLocaleString()}</td>
+                <td class="muted">${UI.clock(t.duration)}</td>
+                <td><button class="icon-btn" data-more="${id}" title="More">${icons.more}</button></td></tr>`;
+            }).join('')}</tbody>
+          </table>
+          <p class="release-foot">${released}<br>© ${al.year} ${esc(al.label)} · ${al.tracks.length} ${al.tracks.length === 1 ? 'track' : 'tracks'}</p>
+          ${section(`More like ${esc(al.title)}`, `<div class="grid-row">${more.map(a => UI.albumCard(a)).join('')}</div>`, '#/albums')}
         </div></div>`;
     },
   };
@@ -452,9 +496,9 @@
       if (!ep) return `<div class="page">${empty('Nothing playing', 'Pick an episode to start listening.', '<a class="btn btn-primary" href="#/home">Go home</a>')}</div>`;
       const show = showById(ep.showId);
       return `<div class="np" style="--a:${show.colors[0]};--b:${show.colors[1]}">
-        <header class="np-head"><button class="icon-btn" data-back title="Close">${icons.down}</button><div><small>PLAYING FROM PODCAST</small><b>${esc(show.title)}</b></div><button class="icon-btn" data-more="${ep.id}">${icons.more}</button></header>
+        <header class="np-head"><button class="icon-btn" data-back title="Close">${icons.down}</button><div><small>${ep.kind === 'track' ? 'PLAYING FROM ' + show.type.toUpperCase() : 'PLAYING FROM PODCAST'}</small><b>${esc(show.title)}</b></div><button class="icon-btn" data-more="${ep.id}">${icons.more}</button></header>
         <div class="np-art">${cover(show, 'np-cover')}</div>
-        <div class="np-info"><div><a href="#/episode/${ep.id}" class="np-title">${esc(ep.title)}</a><a href="#/show/${show.id}" class="np-show">${esc(show.title)}</a></div>
+        <div class="np-info"><div><a href="#/episode/${ep.id}" class="np-title">${esc(ep.title)}</a><a href="${UI.srcHref(show)}" class="np-show">${esc(show.title)}</a></div>
           <button class="icon-btn lg ${S().saved.includes(ep.id) ? 'on' : ''}" data-save="${ep.id}">${S().saved.includes(ep.id) ? icons.bookmarked : icons.bookmark}</button></div>
         <div class="np-seek"><input type="range" min="0" max="${ep.duration}" step="1" value="${Player.position}" data-seekbar><div class="np-times"><span data-pos></span><span data-remain></span></div></div>
         <div class="np-controls">
@@ -465,7 +509,7 @@
           <button class="icon-btn ${Player.sleep ? 'on' : ''}" data-sleep title="Sleep timer">${icons.moon}</button>
         </div>
         <div class="np-foot"><button class="icon-btn" data-share="#/episode/${ep.id}">${icons.share}</button><a class="icon-btn" href="#/queue" title="Queue">${icons.queue}</a></div>
-        <section class="np-card"><h3>About the episode</h3><p>${esc(ep.description)}</p><a class="link" href="#/show/${show.id}">${esc(show.title)} · ${esc(show.host)}</a></section>
+        <section class="np-card"><h3>About the episode</h3><p>${esc(ep.description)}</p><a class="link" href="${UI.srcHref(show)}">${esc(show.title)} · ${esc(show.host)}</a></section>
       </div>`;
     },
   };
@@ -489,10 +533,11 @@
       return `<div class="page flush">
         <header class="banner profile-banner" style="--c:#FFE45C">
           <div class="avatar xl">${esc((s.user?.name || '?')[0].toUpperCase())}</div>
-          <div><span class="eyebrow">Profile</span><h1 class="huge">${esc(s.user?.name)}</h1><p>${shows.length} following · ${s.played.length} played · ${mins} min listened</p></div>
+          <div><span class="eyebrow">Profile</span><h1 class="huge">${esc(s.user?.name)}</h1><p>${shows.length} following · ${s.savedAlbums.length} albums · ${s.played.length} played · ${mins} min listened</p></div>
         </header>
         <div class="page-inner">
           <div class="actionbar"><button class="btn btn-outline" data-edit-profile>Edit profile</button><a class="icon-btn lg" href="#/settings">${icons.gear}</a></div>
+          ${s.savedAlbums.length ? section('Saved albums', `<div class="grid-row">${s.savedAlbums.map(UI.albumById).filter(Boolean).map(a => UI.albumCard(a)).join('')}</div>`, '#/library?t=albums') : ''}
           ${section('Following', shows.length ? `<div class="grid-row wrap">${shows.map(x => showCard(x)).join('')}</div>` : '<p class="muted">Not following any podcasts yet.</p>')}
           ${s.history.length ? section('Recently played episodes', `<div class="ep-list">${s.history.slice(0, 5).map(id => episodeRow(id)).join('')}</div>`) : ''}
         </div></div>`;
@@ -513,13 +558,20 @@
       return `<div class="page narrow"><h1>Settings</h1>
         <section class="settings-group"><h2>Account</h2>
           <div class="switch-row"><span><b>Name</b><small>${esc(u.name)}</small></span><a class="btn btn-outline btn-sm" href="#/profile">Edit</a></div>
-          <div class="switch-row"><span><b>Email</b><small>${esc(u.email)}</small></span></div>
-          <div class="switch-row"><span><b>Plan</b><small>Zest Free — demo</small></span></div></section>
+          <div class="switch-row"><span><b>Username</b><small>${esc(u.username)}</small></span></div>
+          <div class="switch-row"><span><b>Access</b><small>Invited listener · password managed by the Zest team</small></span></div></section>
         <section class="settings-group"><h2>Playback</h2>
           ${toggle('autoplay', 'Autoplay', 'Keep listening to the next episode in your queue.')}
           ${select('speed', 'Default playback speed', [0.5, 0.8, 1, 1.2, 1.5, 2])}
           ${select('skipBack', 'Skip back', [5, 10, 15, 30])}
           ${select('skipFwd', 'Skip forward', [15, 30, 45, 60])}</section>
+        <section class="settings-group"><h2>Albums &amp; singles</h2>
+          ${toggle('albumsOnHome', 'Show new albums on Home', 'A row of the latest albums, EPs and compilations.')}
+          ${toggle('singlesOnHome', 'Show singles on Home', 'A row of new single releases.')}
+          ${toggle('shuffleAlbums', 'Shuffle albums by default', 'Tapping Play on an album plays its tracks in random order.')}
+          <div class="switch-row"><span><b>Release types</b><small>Choose what appears in discovery, search and Home.</small></span>
+            <div class="chips wrap type-toggles">${RELEASE_TYPES.map(t => `<button class="chip ${st.releaseTypes[t] ? 'on' : ''}" data-release-type="${t}">${typeLabel(t)}</button>`).join('')}</div></div>
+          <label class="switch-row"><span><b>Library opens on</b></span><select data-setting-text="libraryDefault">${[['shows', 'Podcasts'], ['albums', 'Albums & Singles'], ['episodes', 'Your Episodes'], ['downloads', 'Downloads']].map(([k, l]) => `<option value="${k}" ${st.libraryDefault === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
         <section class="settings-group"><h2>Content</h2>
           ${toggle('explicit', 'Allow explicit content', 'Turn off to hide episodes marked E.')}</section>
         <section class="settings-group"><h2>Data &amp; storage</h2>
@@ -533,12 +585,16 @@
     },
     mount: (root) => {
       root.querySelectorAll('[data-setting-select]').forEach(sel => sel.onchange = () => { S().settings[sel.dataset.settingSelect] = +sel.value; Store.save(); Player.emit(); UI.toast('Saved'); });
+      root.querySelectorAll('[data-release-type]').forEach(b => b.onclick = () => {
+        const rt = S().settings.releaseTypes; rt[b.dataset.releaseType] = !rt[b.dataset.releaseType]; Store.save(); App.refresh(); UI.toast('Saved');
+      });
+      root.querySelectorAll('[data-setting-text]').forEach(sel => sel.onchange = () => { S().settings[sel.dataset.settingText] = sel.value; Store.save(); UI.toast('Saved'); });
       root.querySelector('[data-clear-dl]').onclick = () => { S().downloads = []; Store.save(); App.refresh(); UI.toast('Downloads removed'); };
       root.querySelector('[data-reset]').onclick = () => {
-        const m = UI.modal('<h2>Reset demo data?</h2><p class="muted">This clears your account, follows, progress and settings on this device.</p><div class="modal-actions"><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-yes>Reset</button></div>');
-        m.querySelector('[data-yes]').onclick = () => { m.remove(); Player.pause(); Store.reset(); go('#/welcome'); };
+        const m = UI.modal('<h2>Reset demo data?</h2><p class="muted">This clears your follows, saved albums, progress and settings on this device. You stay signed in.</p><div class="modal-actions"><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-yes>Reset</button></div>');
+        m.querySelector('[data-yes]').onclick = () => { m.remove(); Player.pause(); Store.resetAccount(); go('#/onboarding/1'); };
       };
-      root.querySelector('[data-logout]').onclick = () => { Player.pause(); S().user = null; Store.save(); go('#/welcome'); };
+      root.querySelector('[data-logout]').onclick = () => App.logout();
     },
   };
 

@@ -1,29 +1,35 @@
-/* Persistent state in localStorage. */
+/* Persistent state in localStorage, kept separately for each account. */
 (function () {
-  const KEY = 'zest-state-v1';
+  const PREFIX = 'zest-state-v2:';
   const defaults = () => ({
-    user: null,            // { name, email, birth, gender }
+    user: null,            // { username, name }
     interests: [],
     follows: [],           // show ids
     notify: [],            // show ids with new-episode alerts on
     saved: [],             // episode ids ("Your Episodes")
-    downloads: [],         // episode ids
-    played: [],            // episode ids marked as finished
-    progress: {},          // episodeId -> seconds
-    history: [],           // recently played episode ids (newest first)
-    queue: [],             // episode ids
+    savedAlbums: [],       // album ids
+    downloads: [],         // episode / track ids
+    played: [],            // ids marked as finished
+    progress: {},          // id -> seconds
+    history: [],           // recently played ids (newest first)
+    queue: [],             // ids
     recentSearches: [],
-    current: null,         // episode id loaded in the player
-    settings: { speed: 1, autoplay: true, skipBack: 15, skipFwd: 30, explicit: true, dataSaver: false, volume: 0.8 },
+    current: null,         // id loaded in the player
+    settings: {
+      speed: 1, autoplay: true, skipBack: 15, skipFwd: 30, explicit: true, dataSaver: false, volume: 0.8,
+      albumsOnHome: true, singlesOnHome: true, shuffleAlbums: false, libraryDefault: 'shows',
+      releaseTypes: { Album: true, EP: true, Single: true, Compilation: true },
+    },
   });
 
-  let state;
-  try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
-  catch { state = defaults(); }
-  state.settings = Object.assign(defaults().settings, state.settings);
-
+  let account = null;      // username whose data is loaded
+  let state = defaults();
   const listeners = new Set();
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} listeners.forEach(fn => fn(state)); };
+
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  const save = () => { if (account) write(PREFIX + account, state); listeners.forEach(fn => fn(state)); };
 
   const toggleIn = (list, id) => {
     const i = state[list].indexOf(id);
@@ -36,10 +42,23 @@
     get: () => state,
     save,
     subscribe: (fn) => listeners.add(fn),
-    reset: () => { state = defaults(); save(); },
+    // Load (or create) the saved data of one account.
+    useAccount: (username, name) => {
+      account = username;
+      const d = defaults();
+      const saved = read(PREFIX + username) || {};
+      state = Object.assign(d, saved);
+      state.settings = Object.assign(d.settings, saved.settings);
+      state.settings.releaseTypes = Object.assign(d.settings.releaseTypes, saved.settings?.releaseTypes);
+      state.user = { username, name: saved.user?.name || name };
+      save();
+    },
+    signOut: () => { account = null; state = defaults(); listeners.forEach(fn => fn(state)); },
+    resetAccount: () => { if (!account) return; const u = state.user; state = defaults(); state.user = u; save(); },
     toggleFollow: (id) => toggleIn('follows', id),
     toggleNotify: (id) => toggleIn('notify', id),
     toggleSaved: (id) => toggleIn('saved', id),
+    toggleAlbum: (id) => toggleIn('savedAlbums', id),
     toggleDownload: (id) => toggleIn('downloads', id),
     togglePlayed: (id) => {
       const nowPlayed = toggleIn('played', id);

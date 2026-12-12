@@ -6,7 +6,7 @@
   const $ = (sel, root = document) => root.querySelector(sel);
 
   const ROUTES = [
-    [/^welcome$/, 'welcome'], [/^signup\/?(\d)?$/, 'signup'], [/^login$/, 'login'], [/^reset$/, 'reset'],
+    [/^welcome$/, 'welcome'], [/^signup(?:\/\d)?$/, 'signup'], [/^albums$/, 'albums'], [/^album\/([\w-]+)$/, 'album'], [/^login$/, 'login'], [/^reset$/, 'reset'],
     [/^onboarding\/?(\d)?$/, 'onboarding'], [/^home$/, 'home'], [/^search$/, 'search'], [/^genre\/([\w-]+)$/, 'genre'],
     [/^charts$/, 'charts'], [/^new$/, 'new'], [/^library$/, 'library'], [/^collection\/episodes$/, 'saved'],
     [/^collection\/downloads$/, 'downloads'], [/^show\/([\w-]+)$/, 'show'], [/^episode\/([\w-]+)$/, 'episode'],
@@ -32,10 +32,11 @@
           <a href="#/home" class="side-logo">${logo(30)}</a>
           <a href="#/home" data-nav="home">${icons.home}<span>Home</span></a>
           <a href="#/search" data-nav="search">${icons.search}<span>Search</span></a>
+          <a href="#/albums" data-nav="albums">${icons.album}<span>Albums &amp; Singles</span></a>
         </nav>
         <div class="side-lib card-box">
           <div class="side-lib-head"><a href="#/library" data-nav="library">${icons.library}<span>Your Library</span></a><a href="#/search" class="icon-btn" title="Find podcasts">${icons.plus}</a></div>
-          <div class="chips small"><a class="chip" href="#/library?t=shows">Podcasts</a><a class="chip" href="#/library?t=downloads">Downloads</a></div>
+          <div class="chips small"><a class="chip" href="#/library?t=shows">Podcasts</a><a class="chip" href="#/library?t=albums">Albums</a><a class="chip" href="#/library?t=downloads">Downloads</a></div>
           <div class="side-list" id="side-list"></div>
         </div>
       </aside>
@@ -47,6 +48,7 @@
       <nav class="tabbar">
         <a href="#/home" data-nav="home">${icons.home}<span>Home</span></a>
         <a href="#/search" data-nav="search">${icons.search}<span>Search</span></a>
+        <a href="#/albums" data-nav="albums">${icons.album}<span>Albums</span></a>
         <a href="#/library" data-nav="library">${icons.library}<span>Your Library</span></a>
       </nav>
     </div>
@@ -61,7 +63,8 @@
       <a class="side-item" href="#/collection/episodes"><span class="side-art saved">${icons.bookmarked}</span><span><b>Your Episodes</b><small>Saved · ${s.saved.length} episodes</small></span></a>
       <a class="side-item" href="#/collection/downloads"><span class="side-art dl">${icons.downloaded}</span><span><b>Downloads</b><small>Offline · ${s.downloads.length} episodes</small></span></a>
       ${s.follows.map(showById).filter(Boolean).map(sh => `<a class="side-item ${curShow === sh.id ? 'is-current' : ''}" href="#/show/${sh.id}">${cover(sh, 'xs')}<span><b>${esc(sh.title)}</b><small>Podcast · ${esc(sh.host)}</small></span></a>`).join('')}
-      ${s.follows.length ? '' : '<div class="side-empty"><b>Follow your first podcast</b><p>We\'ll keep you updated on new episodes.</p><a class="btn btn-primary btn-sm" href="#/search">Browse podcasts</a></div>'}`;
+      ${s.savedAlbums.map(UI.albumById).filter(Boolean).map(al => `<a class="side-item ${curShow === al.id ? 'is-current' : ''}" href="#/album/${al.id}">${cover(al, 'xs album')}<span><b>${esc(al.title)}</b><small>${al.type} · ${esc(al.artist)}</small></span></a>`).join('')}
+      ${s.follows.length || s.savedAlbums.length ? '' : '<div class="side-empty"><b>Follow your first podcast</b><p>We\'ll keep you updated on new episodes.</p><a class="btn btn-primary btn-sm" href="#/search">Browse podcasts</a></div>'}`;
   };
 
   const renderTopbar = (route) => {
@@ -96,7 +99,7 @@
       bar.innerHTML = `
         <div class="pb-left">
           <a href="#/now-playing" class="pb-cover">${cover(sh, 'sm')}</a>
-          <div class="pb-txt"><a href="#/episode/${ep.id}" class="pb-title">${esc(ep.title)}</a><a href="#/show/${sh.id}" class="pb-show">${esc(sh.title)}</a></div>
+          <div class="pb-txt"><a href="#/episode/${ep.id}" class="pb-title">${esc(ep.title)}</a><a href="${UI.srcHref(sh)}" class="pb-show">${esc(sh.title)}</a></div>
           <button class="icon-btn" data-save="${ep.id}" data-pb-save title="Save to Your Episodes"></button>
         </div>
         <div class="pb-center">
@@ -164,7 +167,7 @@
     if (!view.auth) {
       if (!keepTopbar) renderTopbar(route);
       renderSideList();
-      document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === route.name || (route.name === 'library' && a.dataset.nav === 'library')));
+      document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === route.name || (route.name === 'album' && a.dataset.nav === 'albums') || (route.name === 'library' && a.dataset.nav === 'library')));
       main.scrollTop = top;
       main.classList.toggle('np-mode', route.name === 'nowplaying');
     } else {
@@ -177,11 +180,12 @@
   const route = () => {
     UI.closeMenu();
     let r = parse();
+    if (S().user && !Auth.stillValid()) { logout(true); return; }
     const loggedIn = !!S().user;
     const view = Views[r.name];
     if (!r.name) return (location.hash = loggedIn ? '#/home' : '#/welcome');
     if (!loggedIn && !(view && view.auth)) return (location.hash = '#/welcome');
-    if (loggedIn && ['welcome', 'login'].includes(r.name)) return (location.hash = '#/home');
+    if (loggedIn && ['welcome', 'login', 'signup', 'reset'].includes(r.name)) return (location.hash = '#/home');
     renderView(r);
     document.title = { home: 'Zest – Podcasts', search: 'Search – Zest' }[r.name] || `Zest – ${r.name[0].toUpperCase() + r.name.slice(1)}`;
   };
@@ -199,7 +203,7 @@
       { label: s.downloads.includes(id) ? 'Remove download' : 'Download', run: () => { const on = Store.toggleDownload(id); UI.toast(on ? 'Downloaded' : 'Download removed'); refresh(); } },
       { label: s.played.includes(id) ? 'Mark as unplayed' : 'Mark as played', run: () => { if (S().current === id && Player.playing) Player.pause(); Store.togglePlayed(id); refresh(); } },
       '-',
-      { label: 'Go to podcast', run: () => (location.hash = `#/show/${ep.showId}`) },
+      { label: ep.kind === 'track' ? 'Go to ' + showById(ep.showId).type.toLowerCase() : 'Go to podcast', run: () => (location.hash = UI.srcHref(showById(ep.showId))) },
       { label: 'Go to episode', run: () => (location.hash = `#/episode/${id}`) },
       { label: 'Share – copy link', run: () => share(`#/episode/${id}`) },
     ]);
@@ -223,6 +227,19 @@
     if (!t) return;
     const d = t.dataset;
     const st = S().settings;
+    if (d.playAlbum) {
+      e.preventDefault(); e.stopPropagation();
+      const al = UI.albumById(d.playAlbum);
+      const shuffle = d.shuffle !== undefined || (S().settings.shuffleAlbums && t.classList.contains('play-btn'));
+      if (!shuffle && al.tracks.includes(S().current) && t.classList.contains('play-btn')) return Player.toggle();
+      Player.playAlbum(al, shuffle); renderSideList(); if (shuffle) UI.toast('Shuffling ' + al.title); return;
+    }
+    if (d.saveAlbum) { const on = Store.toggleAlbum(d.saveAlbum); UI.toast(on ? 'Saved to Your Library' : 'Removed from Your Library'); refresh(); return; }
+    if (d.downloadAlbum) {
+      const al = UI.albumById(d.downloadAlbum), dl = S().downloads, all = al.tracks.every(x => dl.includes(x));
+      S().downloads = all ? dl.filter(x => !al.tracks.includes(x)) : [...al.tracks.filter(x => !dl.includes(x)), ...dl];
+      Store.save(); UI.toast(all ? 'Downloads removed' : `Downloaded ${al.tracks.length} tracks`); refresh(); return;
+    }
     if (d.play) { e.preventDefault(); e.stopPropagation(); Player.playEpisode(d.play); renderSideList(); return; }
     if (d.toggle !== undefined) return Player.toggle();
     if (d.skip) return Player.skip(d.skip === '-back' ? -st.skipBack : d.skip === 'fwd' ? st.skipFwd : +d.skip);
@@ -263,9 +280,14 @@
         { label: 'Settings', run: () => (location.hash = '#/settings') },
         { label: "What's New", run: () => (location.hash = '#/notifications') },
         '-',
-        { label: 'Log out', run: () => { Player.pause(); S().user = null; Store.save(); location.hash = '#/welcome'; } },
+        { label: 'Log out', run: () => logout() },
       ]);
     }
+  });
+
+  document.addEventListener('dblclick', (e) => {
+    const row = e.target.closest('[data-row-play]');
+    if (row && !e.target.closest('button')) Player.playEpisode(row.dataset.rowPlay);
   });
 
   document.addEventListener('input', (e) => {
@@ -296,10 +318,21 @@
     }
   });
 
-  window.App = { refresh, renderChrome: () => { const r = parse(); renderTopbar(r); renderSideList(); } };
+  function logout(expired = false) {
+    Player.pause();
+    Auth.clearSession();
+    Store.signOut();
+    UI.closeMenu();
+    location.hash = '#/welcome';
+    if (expired) setTimeout(() => UI.toast('Your session ended. Please log in again.'), 50);
+  }
+
+  window.App = { logout, refresh, renderChrome: () => { const r = parse(); renderTopbar(r); renderSideList(); } };
 
   document.getElementById('root').innerHTML = shell();
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeunload', () => Store.save());
-  route();
+  // Re-check the session every minute so expired / revoked sessions sign out.
+  setInterval(() => { if (S().user && !Auth.stillValid()) logout(true); }, 60000);
+  Auth.restore().then(u => { if (u) Store.useAccount(u.username, u.name); route(); }).catch(() => route());
 })();
