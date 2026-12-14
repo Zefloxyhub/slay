@@ -70,10 +70,11 @@
           : id.length > 4 ? id.slice(0, 3) + '*'.repeat(id.length - 5) + id.slice(-2) : id;
         return authShell(`
         <div class="login">
-          <h2 class="login-title">Enter your login code${masked ? ` for ${esc(masked)}` : ''}</h2>
+          <h2 class="login-title">${Auth.server && Auth.codes ? `Enter the code we sent to ${id.includes('@') ? esc(masked) : 'the email on your account'}` : `Enter your login code${masked ? ` for ${esc(masked)}` : ''}`}</h2>
           <form class="form" novalidate>
             <div class="otp">${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit ${i + 1}" data-otp="${i}" ${i === 0 ? 'autocomplete="one-time-code"' : ''}>`).join('')}</div>
-            <p class="otp-note">Login codes aren't switched on yet. Use <b>Log in with a password</b> below.</p>
+            <div class="form-error" role="alert" hidden></div>
+            ${Auth.server && Auth.codes ? '<p class="otp-note">The code expires in 10 minutes. No email? Your account may not have an email address yet — use <b>Log in with a password</b>.</p>' : '<p class="otp-note">Login codes aren\'t switched on yet. Use <b>Log in with a password</b> below.</p>'}
             <button type="button" class="btn btn-outline btn-sm center-btn" data-resend>Resend code</button>
             <button class="btn btn-primary btn-block btn-lg">Next</button>
           </form>
@@ -120,8 +121,29 @@
           b.onkeydown = (e) => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus(); };
           b.onpaste = (e) => { e.preventDefault(); const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); d.split('').forEach((c, j) => { if (boxes[j]) boxes[j].value = c; }); boxes[Math.min(d.length, 5)].focus(); };
         });
-        root.querySelector('[data-resend]').onclick = off;
-        form.onsubmit = (e) => { e.preventDefault(); off(); };
+        if (!(Auth.server && Auth.codes)) {
+          root.querySelector('[data-resend]').onclick = off;
+          form.onsubmit = (e) => { e.preventDefault(); off(); };
+          return;
+        }
+        const err = form.querySelector('.form-error'), next = form.querySelector('.btn-primary');
+        root.querySelector('[data-resend]').onclick = async (e) => {
+          e.currentTarget.disabled = true;
+          try { await Auth.requestCode(loginId); UI.toast('If the account has an email, a new code is on its way.'); }
+          catch (ex) { UI.toast(ex.message); }
+          setTimeout(() => { const b = root.querySelector('[data-resend]'); if (b) b.disabled = false; }, 45000);
+        };
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const code = boxes.map(b => b.value).join('');
+          if (!/^\d{6}$/.test(code)) { err.textContent = 'Enter the 6-digit code.'; err.hidden = false; return; }
+          next.disabled = true; next.textContent = 'Checking…';
+          const r = await Auth.verifyCode(loginId, code, false);
+          next.disabled = false; next.textContent = 'Next';
+          if (!r.ok) { err.textContent = r.error; err.hidden = false; boxes.forEach(b => (b.value = '')); boxes[0].focus(); return; }
+          rememberId('');
+          location.replace(location.pathname + '#/home'); location.reload();
+        };
         return;
       }
       if (params[0] !== 'password') {
@@ -131,7 +153,9 @@
           e.preventDefault();
           const v = inp.value.trim();
           if (!ID_RE.test(v)) { inp.classList.add('invalid'); err.textContent = v ? 'This email or username is invalid. Make sure it\'s written like example@email.com or zest.user01.' : 'Please enter your email or username.'; err.hidden = false; return; }
-          rememberId(v); go('#/login/code');
+          rememberId(v);
+          if (Auth.server) { Auth.requestCode(v).catch(() => {}); }
+          go('#/login/code');
         };
         inp.oninput = () => { inp.classList.remove('invalid'); err.hidden = true; };
         root.querySelectorAll('[data-social]').forEach(b => b.onclick = () => {
@@ -163,6 +187,7 @@
           const r = await Auth.login(username, password, form.querySelector('[name=remember]').checked);
           if (!r.ok) { pw.value = ''; pw.focus(); return showErr(r.error); }
           rememberId('');
+          if (Auth.server) { location.replace(location.pathname + '#/home'); location.reload(); return; }
           Store.useAccount(r.user.username, r.user.name);
           App.renderChrome();
           go(S().interests.length ? '#/home' : '#/onboarding/1');
@@ -630,7 +655,12 @@
       const m = UI.modal(`<h2>Profile details</h2><form class="form"><div class="avatar xl center-self">${esc(S().user.name[0].toUpperCase())}</div>
         <label>Name<input name="name" value="${esc(S().user.name)}" required></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save</button></div></form>`);
-      m.querySelector('form').onsubmit = (e) => { e.preventDefault(); S().user.name = new FormData(e.target).get('name'); Store.save(); m.remove(); App.refresh(); App.renderChrome(); };
+      m.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault();
+        const name = String(new FormData(e.target).get('name')).trim();
+        if (Auth.server) { try { await Api.patch('/api/me/profile', { name }); } catch (ex) { return UI.toast(ex.message); } }
+        S().user.name = name; Store.save(); m.remove(); App.refresh(); App.renderChrome();
+      };
     },
   };
 

@@ -1,0 +1,26 @@
+# Local run: docker compose up --build  ->  http://localhost:3000
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zest
+      POSTGRES_USER: zest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zest-local-only}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zest"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://zest:${POSTGRES_PASSWORD:-zest-local-only}@db:5432/zest
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      NODE_ENV: ${NODE_ENV:-development}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+volumes:
+  pgdata:

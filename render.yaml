@@ -1,0 +1,27 @@
+# One-click deploy on Render (render.com): New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: zest
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/migrate.js && node server/seed.js && node server/index.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase: { name: zest-db, property: connectionString }
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+databases:
+  - name: zest-db
+    plan: free
+    databaseName: zest
+    user: zest

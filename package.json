@@ -1,0 +1,29 @@
+{
+  "name": "zest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zest podcast & albums app: Express + PostgreSQL backend with invite-only login",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "migrate": "node server/migrate.js",
+    "seed": "node server/seed.js",
+    "setup": "node server/migrate.js && node server/seed.js",
+    "users": "node server/cli.js",
+    "test": "node --test --test-concurrency=1 server/test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1"
+  }
+}

@@ -23,13 +23,14 @@
   });
 
   let account = null;      // username whose data is loaded
+  let remote = false;      // server mode: data lives in the database, not this browser
   let state = defaults();
   const listeners = new Set();
 
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-  const save = () => { if (account) write(PREFIX + account, state); listeners.forEach(fn => fn(state)); };
+  const save = () => { if (account && !remote) write(PREFIX + account, state); listeners.forEach(fn => fn(state)); };
 
   const toggleIn = (list, id) => {
     const i = state[list].indexOf(id);
@@ -43,17 +44,19 @@
     save,
     subscribe: (fn) => listeners.add(fn),
     // Load (or create) the saved data of one account.
-    useAccount: (username, name) => {
+    // serverState (server mode) replaces this browser's copy.
+    useAccount: (username, name, serverState) => {
       account = username;
+      remote = !!serverState;
       const d = defaults();
-      const saved = read(PREFIX + username) || {};
-      state = Object.assign(d, saved);
-      state.settings = Object.assign(d.settings, saved.settings);
-      state.settings.releaseTypes = Object.assign(d.settings.releaseTypes, saved.settings?.releaseTypes);
+      const saved = serverState || read(PREFIX + username) || {};
+      const settings = { ...d.settings, ...(saved.settings || {}) };
+      settings.releaseTypes = { ...d.settings.releaseTypes, ...(saved.settings?.releaseTypes || {}) };
+      state = Object.assign(d, saved, { settings });
       state.user = { username, name: saved.user?.name || name };
       save();
     },
-    signOut: () => { account = null; state = defaults(); listeners.forEach(fn => fn(state)); },
+    signOut: () => { account = null; remote = false; state = defaults(); listeners.forEach(fn => fn(state)); },
     resetAccount: () => { if (!account) return; const u = state.user; state = defaults(); state.user = u; save(); },
     toggleFollow: (id) => toggleIn('follows', id),
     toggleNotify: (id) => toggleIn('notify', id),

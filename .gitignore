@@ -1,2 +1,4 @@
 private/
 *.csv
+node_modules/
+.env

@@ -53,3 +53,62 @@ The demo has no audio files, so `js/player.js` simulates playback with a clock. 
 - Every account keeps its own library, progress and settings.
 - **Limits:** this is a static site, so the check runs in the browser. It stops anyone without a password from using the app, but the code and the demo catalogue themselves are still readable in the public repo. For content that must stay secret, put the site behind a real backend (e.g. Supabase/Firebase auth) or an access proxy such as Cloudflare Access.
 - Sign-in needs HTTPS (GitHub Pages, githack) or `http://localhost`. It won't work when `index.html` is opened directly as a file.
+
+---
+
+# Server mode (Node.js + PostgreSQL)
+
+The same front end runs against a real backend: real login sessions, accounts and listening data in Postgres, and the catalogue is only sent to logged-in users.
+
+```
+server/
+  index.js            Express app: security headers, sessions, CSRF guard, serves the app
+  routes/auth.js      password login, login codes, lockout, logout, /me
+  routes/state.js     each listener's library & settings (GET/PUT /api/me/state, PATCH /api/me/profile)
+  routes/catalog.js   catalogue from the database (/api/catalog.js; full only when logged in)
+  migrations/*.sql    schema (users, sessions, login codes, audit log, catalogue, library tables)
+  seed.js             loads the catalogue + imports the accounts from js/users.js
+  cli.js              account admin
+  test/api.test.js    integration tests (need a database)
+```
+
+## Run it locally
+With Docker:
+```
+cp .env.example .env        # set SESSION_SECRET (see the comment in the file)
+docker compose up --build   # http://localhost:3000
+```
+Without Docker (Postgres 14+ installed):
+```
+npm install
+cp .env.example .env        # set DATABASE_URL and SESSION_SECRET
+npm run setup               # create tables, load catalogue, import accounts
+npm start                   # http://localhost:3000
+npm test                    # 13 API tests against the database in DATABASE_URL
+```
+
+## Deploy (public URL)
+**Render:** push this repo, then in Render choose *New → Blueprint* and pick the repo. `render.yaml` creates the web service and a Postgres database, generates `SESSION_SECRET`, and runs migrations and the seed on every start.
+Any host that runs Node and offers Postgres works the same way (Railway, Fly.io, a VPS). Set `DATABASE_URL`, `SESSION_SECRET`, `NODE_ENV=production`, `TRUST_PROXY=1`, and `DATABASE_SSL=true` if the provider needs it.
+
+## Accounts
+The 50 accounts from `js/users.js` are imported, so **the passwords in `private/zest-users.csv` keep working**. Each one is upgraded to bcrypt the first time that person logs in.
+```
+npm run users -- list
+npm run users -- add jane "Jane Doe" jane@example.com     # prints a password
+npm run users -- generate 20                              # writes private/new-users-*.csv
+npm run users -- reset-password zest.user07               # prints a new password, signs them out
+npm run users -- set-email zest.user07 them@example.com   # needed for login codes
+npm run users -- disable zest.user07                      # blocks and signs out immediately
+npm run users -- enable | unlock | make-admin <username>
+npm run users -- log [username]                           # recent sign-in activity
+```
+
+## Security
+- bcrypt password hashes (legacy PBKDF2 hashes are upgraded on login); a wrong username takes as long as a wrong password.
+- Sessions stored in Postgres; the cookie is `HttpOnly`, `SameSite=Lax` and `Secure` in production. The session id is regenerated at login.
+- 5 failed attempts lock the account (5 min, doubling). Auth routes are also rate-limited per IP.
+- Login codes: 6 digits, stored only as an HMAC, valid for 10 minutes, 5 tries, single use, at most one every 45 seconds. They need `SMTP_URL`. Without it, codes are printed to the server log in development and switched off in production.
+- CSRF: every change must send the `X-Zest: 1` header, which other sites can't add.
+- Disabled accounts are signed out on their next request. Every sign-in event goes to `audit_log`.
+- Logged-out visitors get only a small teaser catalogue. `server/`, `private/`, `.env` and `js/users.js` are never served.

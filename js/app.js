@@ -320,6 +320,16 @@
 
   function logout(expired = false) {
     Player.pause();
+    if (Auth.server) {
+      // Save what's pending, end the session on the server, then reload so the
+      // full catalogue is dropped from memory.
+      window.Sync && Sync.stop();
+      Promise.resolve(Auth.clearSession()).finally(() => {
+        try { sessionStorage.setItem('zest-flash', expired ? 'Your session ended. Please log in again.' : ''); } catch {}
+        location.replace(location.pathname + '#/welcome'); location.reload();
+      });
+      return;
+    }
     Auth.clearSession();
     Store.signOut();
     UI.closeMenu();
@@ -334,5 +344,14 @@
   window.addEventListener('beforeunload', () => Store.save());
   // Re-check the session every minute so expired / revoked sessions sign out.
   setInterval(() => { if (S().user && !Auth.stillValid()) logout(true); }, 60000);
-  Auth.restore().then(u => { if (u) Store.useAccount(u.username, u.name); route(); }).catch(() => route());
+  if (window.Api) Api.onUnauthorized = () => { if (S().user) { Auth.markInvalid && Auth.markInvalid(); logout(true); } };
+  Auth.restore().then(u => {
+    if (u) {
+      Store.useAccount(u.username, u.name, u.state); window.Sync && Sync.start(u.state);
+      // first visit after an account is created: pick topics and shows
+      if (!S().interests.length && !/^#\/(onboarding|settings|profile)/.test(location.hash)) history.replaceState(null, '', '#/onboarding/1');
+    }
+    route();
+    try { const f = sessionStorage.getItem('zest-flash'); if (f) UI.toast(f); sessionStorage.removeItem('zest-flash'); } catch {}
+  }).catch(() => route());
 })();
