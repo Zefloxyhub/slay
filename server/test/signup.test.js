@@ -22,8 +22,8 @@ function client() {
   };
 }
 const cleanup = async () => {
-  await db.query(`DELETE FROM "session" WHERE (sess->>'userId')::bigint IN (SELECT id FROM users WHERE email LIKE '%@example.test')`);
-  await db.query(`DELETE FROM users WHERE email LIKE '%@example.test'`);
+  await db.query(`DELETE FROM "session" WHERE (sess->>'userId')::bigint IN (SELECT id FROM users WHERE email LIKE '%example.test')`);
+  await db.query(`DELETE FROM users WHERE email LIKE '%example.test'`);
   await db.query(`DELETE FROM invite_codes WHERE label = 'test'`);
 };
 
