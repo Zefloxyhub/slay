@@ -6,7 +6,7 @@
   const $ = (sel, root = document) => root.querySelector(sel);
 
   const ROUTES = [
-    [/^welcome$/, 'welcome'], [/^signup(?:\/\d)?$/, 'signup'], [/^albums$/, 'albums'], [/^album\/([\w-]+)$/, 'album'], [/^login(?:\/(password|code))?$/, 'login'], [/^reset$/, 'reset'],
+    [/^welcome$/, 'welcome'], [/^signup(?:\/(\d))?$/, 'signup'], [/^albums$/, 'albums'], [/^album\/([\w-]+)$/, 'album'], [/^login(?:\/(password|code))?$/, 'login'], [/^reset$/, 'reset'],
     [/^onboarding\/?(\d)?$/, 'onboarding'], [/^home$/, 'home'], [/^search$/, 'search'], [/^genre\/([\w-]+)$/, 'genre'],
     [/^charts$/, 'charts'], [/^new$/, 'new'], [/^library$/, 'library'], [/^collection\/episodes$/, 'saved'],
     [/^collection\/downloads$/, 'downloads'], [/^show\/([\w-]+)$/, 'show'], [/^episode\/([\w-]+)$/, 'episode'],
@@ -243,8 +243,9 @@
     if (d.play) { e.preventDefault(); e.stopPropagation(); Player.playEpisode(d.play); renderSideList(); return; }
     if (d.toggle !== undefined) return Player.toggle();
     if (d.skip) return Player.skip(d.skip === '-back' ? -st.skipBack : d.skip === 'fwd' ? st.skipFwd : +d.skip);
-    if (d.next !== undefined) return Player.next();
-    if (d.prev !== undefined) return Player.previous();
+    // player controls only (forms elsewhere also use data-next)
+    if (d.next !== undefined && t.closest('.playerbar, .np')) return Player.next();
+    if (d.prev !== undefined && t.closest('.playerbar, .np')) return Player.previous();
     if (d.speed !== undefined) return speedMenu(t);
     if (d.sleep !== undefined) return sleepMenu(t);
     if (d.mute !== undefined) { Player.setVolume(st.volume > 0 ? 0 : 0.8); return; }

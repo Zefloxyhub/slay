@@ -84,7 +84,7 @@ npm install
 cp .env.example .env        # set DATABASE_URL and SESSION_SECRET
 npm run setup               # create tables, load catalogue, import accounts
 npm start                   # http://localhost:3000
-npm test                    # 13 API tests against the database in DATABASE_URL
+npm test                    # 20 API tests against the database in DATABASE_URL
 ```
 
 ## Deploy (public URL)
@@ -112,3 +112,13 @@ npm run users -- log [username]                           # recent sign-in activ
 - CSRF: every change must send the `X-Zest: 1` header, which other sites can't add.
 - Disabled accounts are signed out on their next request. Every sign-in event goes to `audit_log`.
 - Logged-out visitors get only a small teaser catalogue. `server/`, `private/`, `.env` and `js/users.js` are never served.
+
+## Sign-up
+Sign-up has 4 steps: email → create a password → about you (name, date of birth, gender) → terms. It ends with the person logged in and on the topic picker.
+- `SIGNUP_MODE=open` (default): anyone can create an account.
+- `SIGNUP_MODE=invite`: an invite code is needed. Create one with `npm run users -- invite 25 30 "launch"` (25 uses, valid 30 days). List them with `npm run users -- invites`.
+- `SIGNUP_MODE=closed`: no new accounts; the page shows the invite-only notice.
+
+Rules checked on the server: valid and unused email, a password of 10+ characters with a letter and a number or symbol, a name, a real date of birth (13+), a gender, and accepted terms.
+Usernames are made from the email (`jane.doe@…` → `jane.doe`, with digits added if taken). People log in with the email or the username.
+Sign-up is rate-limited per IP (30 an hour by default, `SIGNUP_RATE_LIMIT`).

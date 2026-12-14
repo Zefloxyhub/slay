@@ -42,7 +42,8 @@ async function buildCatalog(full) {
 router.get('/catalog.js', async (req, res, next) => {
   try {
     const data = await buildCatalog(!!req.user);
-    const server = { codes: mail.codesEnabled, loggedIn: !!req.user };
+    const { signupMode } = require('./auth').helpers;
+    const server = { codes: mail.codesEnabled, loggedIn: !!req.user, signup: signupMode() };
     // JSON inside <script>: escape "<" so no text can close the tag.
     const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
     res.set('Cache-Control', 'no-store').type('application/javascript')

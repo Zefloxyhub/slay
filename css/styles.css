@@ -502,3 +502,23 @@ legend { font-weight: 700; font-size: .9rem; margin-bottom: 8px; }
 .otp-note { margin: 0; text-align: center; font-size: .85rem; color: var(--ink-2); background: var(--panel); border-radius: 8px; padding: 10px 12px; }
 .center-btn { align-self: center; }
 .login-alt.subtle { margin-top: 14px; font-weight: 600; color: var(--ink-3); }
+
+/* ============ sign-up ============ */
+.rules-box { font-size: .88rem; }
+.rules-box .rules { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.dob { display: grid; grid-template-columns: 1fr 2fr 1.3fr; gap: 10px; }
+.dob legend, .genders legend { display: flex; flex-direction: column; gap: 2px; }
+.dob legend small, .genders legend small { font-weight: 400; color: var(--ink-3); font-size: .82rem; }
+.dob input, .dob select { padding: 12px 10px; border: 1.5px solid var(--ink-3); border-radius: 4px; background: #fff; min-width: 0; font-size: 16px; }
+.dob .invalid { border-color: var(--danger); }
+.genders { gap: 8px; }
+.radio-pill { flex-direction: row !important; font-weight: 500 !important; }
+.radio-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.radio-pill span { display: inline-block; padding: 9px 14px; border: 1.5px solid var(--ink-3); border-radius: 999px; font-size: .88rem; cursor: pointer; }
+.radio-pill input:checked + span { background: var(--ink); color: var(--lemon); border-color: var(--ink); }
+.radio-pill input:focus-visible + span { box-shadow: 0 0 0 3px var(--lemon); }
+.fine { font-size: .8rem; color: var(--ink-3); margin: 0; line-height: 1.5; }
+.form-error a { color: inherit; }
+@media (max-width: 760px) {
+  .welcome-copy { position: relative; z-index: 2; background: linear-gradient(rgba(255,253,242,0), var(--bg) 56px); padding-top: 56px; margin-top: -40px; }
+}

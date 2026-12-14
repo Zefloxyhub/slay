@@ -72,7 +72,9 @@ async function loginSucceeded(req, res, user, remember, how) {
   res.json({ ok: true, user: publicUser(user) });
 }
 
-router.get('/config', (req, res) => res.json({ codes: mail.codesEnabled }));
+const signupMode = () => (['open', 'invite', 'closed'].includes(process.env.SIGNUP_MODE) ? process.env.SIGNUP_MODE : 'open');
+
+router.get('/config', (req, res) => res.json({ codes: mail.codesEnabled, signup: signupMode() }));
 
 router.get('/me', async (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Not logged in.' });
@@ -140,6 +142,7 @@ router.post('/code/verify', async (req, res, next) => {
       return res.status(401).json({ error: 'That code is incorrect or has expired.' });
     }
     await db.query('UPDATE login_codes SET used_at = now() WHERE id = $1', [row.id]);
+    await db.query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1', [user.id]);
     await loginSucceeded(req, res, user, !!req.body.remember, 'code_ok');
   } catch (e) { next(e); }
 });
@@ -154,3 +157,4 @@ router.post('/logout', (req, res) => {
 });
 
 module.exports = router;
+module.exports.helpers = { clean, audit, loginSucceeded, signupMode };

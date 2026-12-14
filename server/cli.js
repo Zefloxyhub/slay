@@ -8,9 +8,12 @@
 //   npm run users -- disable <username>  |  enable <username>  |  unlock <username>
 //   npm run users -- make-admin <username>
 //   npm run users -- log [username]                              (recent sign-in activity)
+//   npm run users -- invite <uses> [days] [label]                (invite code for SIGNUP_MODE=invite)
+//   npm run users -- invites                                     (list invite codes)
 const fs = require('fs');
 const path = require('path');
 const db = require('./db');
+const crypto = require('crypto');
 const pw = require('./passwords');
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -75,6 +78,23 @@ const commands = {
   async enable(username) { const u = await one(username); await db.query('UPDATE users SET active = true WHERE id = $1', [u.id]); console.log(`${u.username} enabled`); },
   async unlock(username) { const u = await one(username); await db.query('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = $1', [u.id]); console.log(`${u.username} unlocked`); },
   async 'make-admin'(username) { const u = await one(username); await db.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [u.id]); console.log(`${u.username} is now an admin`); },
+  async invite(uses = '1', days, label) {
+    if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET must be set (the same value the server uses).');
+    const n = Math.max(1, Math.min(10000, Number(uses) || 1));
+    const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const part = () => Array.from({ length: 4 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
+    const code = `ZEST-${part()}-${part()}`;
+    const hash = crypto.createHmac('sha256', process.env.SESSION_SECRET).update(`invite:${code}`).digest('hex');
+    await db.query(`INSERT INTO invite_codes (code_hash, label, uses_left, expires_at)
+      VALUES ($1, $2, $3, CASE WHEN $4::int IS NULL THEN NULL ELSE now() + ($4::int * interval '1 day') END)`,
+      [hash, label || null, n, days ? Number(days) : null]);
+    console.log(`Invite code: ${code}\nuses: ${n}${days ? `, expires in ${days} days` : ''}`);
+  },
+  async invites() {
+    const { rows } = await db.query(`SELECT i.id, i.label, i.uses_left, count(r.user_id)::int AS used, i.expires_at, i.created_at
+      FROM invite_codes i LEFT JOIN invite_redemptions r ON r.invite_id = i.id GROUP BY i.id ORDER BY i.created_at DESC`);
+    console.table(rows);
+  },
   async log(username) {
     const params = [], where = username ? (params.push(username), 'WHERE lower(u.username) = lower($1)') : '';
     const { rows } = await db.query(`SELECT a.created_at, u.username, a.event, a.detail, a.ip FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ${where}
@@ -84,7 +104,7 @@ const commands = {
 };
 
 (async () => {
-  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 11).join('\n').replace(/^\/\/ ?/gm, '')); process.exit(cmd ? 1 : 0); }
+  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 13).join('\n').replace(/^\/\/ ?/gm, '')); process.exit(cmd ? 1 : 0); }
   try { await commands[cmd](...args); } catch (e) { console.error(e.message); process.exitCode = 1; }
   await db.pool.end();
 })();

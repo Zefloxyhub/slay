@@ -58,6 +58,7 @@ app.use('/api', (req, res, next) => {
 
 const requireUser = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Not logged in.' }));
 
+app.use('/api/auth/signup', require('./routes/signup'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/me', requireUser, require('./routes/state'));
 app.use('/api', require('./routes/catalog'));
